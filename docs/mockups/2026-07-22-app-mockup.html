@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gym Trainer — mockup v1</title>
+<style>
+  :root{
+    --marley:#1C1815;      /* app background */
+    --wings:#26211D;       /* card surface */
+    --raised:#2E2823;      /* raised / input surface */
+    --chalk:#EDE6DC;       /* primary ink */
+    --dust:#9A8F82;        /* muted ink */
+    --line:rgba(237,230,220,.09);
+    --satin:#E3A692;       /* interactive accent */
+    --ember:#D26E42;       /* data series (validated) */
+    --rosin:#D9A441;       /* rest timer */
+    --oxblood:#A8433C;     /* failure marker */
+    --display:Didot,"Bodoni MT","Playfair Display",Georgia,serif;
+    --num:"Bahnschrift SemiCondensed","Avenir Next Condensed","Arial Narrow",Arial,sans-serif;
+    --body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#131010;color:var(--chalk);font-family:var(--body);padding:28px 20px 48px}
+
+  /* ---------- presentation chrome (not part of the app) ---------- */
+  .board-head{max-width:1720px;margin:0 auto 26px}
+  .board-head .eyebrow{font-family:var(--display);font-style:italic;color:var(--dust);font-size:15px;letter-spacing:.4px}
+  .board-head h1{font-family:var(--display);font-weight:500;font-size:34px;letter-spacing:.5px;margin-top:2px}
+  .board-head p{color:var(--dust);font-size:13.5px;margin-top:8px;max-width:70ch;line-height:1.5}
+  .frames{display:flex;flex-wrap:wrap;gap:34px;max-width:1720px;margin:0 auto;align-items:flex-start}
+  .stage{width:390px}
+  .stage>figcaption{font-family:var(--num);text-transform:uppercase;letter-spacing:2.5px;font-size:12px;color:var(--dust);margin:0 0 10px 4px}
+
+  /* ---------- phone frame ---------- */
+  .phone{width:390px;background:var(--marley);border:1px solid rgba(237,230,220,.14);border-radius:28px;overflow:hidden;display:flex;flex-direction:column;min-height:760px;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+  .screen{flex:1;padding:20px 18px 14px;display:flex;flex-direction:column;gap:14px}
+
+  .vhead .eyebrow{font-family:var(--num);text-transform:uppercase;letter-spacing:2px;font-size:11px;color:var(--dust)}
+  .vhead h2{font-family:var(--display);font-weight:500;font-size:30px;letter-spacing:.4px;line-height:1.05;margin-top:3px}
+  .vhead h2 .sub{font-style:italic;color:var(--satin)}
+
+  .card{background:var(--wings);border:1px solid var(--line);border-radius:16px;padding:14px}
+
+  /* ---------- rest timer ---------- */
+  .timer{display:flex;align-items:center;gap:12px;background:var(--wings);border:1px solid var(--line);border-radius:999px;padding:10px 16px}
+  .timer .tlabel{font-family:var(--num);text-transform:uppercase;letter-spacing:2px;font-size:11px;color:var(--rosin)}
+  .timer .tval{font-family:var(--num);font-weight:700;font-size:24px;color:var(--chalk);font-variant-numeric:tabular-nums;margin-left:auto}
+  .timer .track{flex:1;height:3px;border-radius:2px;background:var(--raised);overflow:hidden}
+  .timer .track i{display:block;height:100%;width:64%;background:var(--rosin)}
+
+  /* ---------- exercise cards ---------- */
+  .ex-top{display:flex;align-items:baseline;gap:8px}
+  .ex-top h3{font-size:16.5px;font-weight:650;letter-spacing:.2px}
+  .role{font-family:var(--num);text-transform:uppercase;letter-spacing:1.5px;font-size:10.5px;color:var(--dust);border:1px solid var(--line);border-radius:999px;padding:3px 8px;margin-left:auto;white-space:nowrap}
+  .suggest{margin-top:4px;font-size:12.5px;color:var(--dust)}
+  .suggest b{color:var(--satin);font-weight:600}
+
+  /* signature: plate-stamp set row */
+  .plates{display:flex;gap:10px;margin:14px 2px 4px}
+  .plate{width:70px;height:70px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;flex-shrink:0}
+  .plate .w{font-family:var(--num);font-weight:700;font-size:19px;line-height:1;font-variant-numeric:tabular-nums}
+  .plate .r{font-family:var(--num);font-size:12px;color:var(--dust);margin-top:2px}
+  .plate.done{background:var(--raised);border:2px solid rgba(237,230,220,.35);box-shadow:inset 0 0 0 5px var(--wings)}
+  .plate.now{border:2px solid var(--satin);background:var(--marley)}
+  .plate.now .r{color:var(--satin)}
+  .plate.next{border:2px dashed rgba(154,143,130,.45);color:var(--dust)}
+  .plate.next .w{color:var(--dust)}
+  .plate .flag{position:absolute;top:-4px;right:-4px;width:20px;height:20px;border-radius:50%;background:var(--oxblood);color:var(--chalk);font-family:var(--num);font-weight:700;font-size:11px;display:flex;align-items:center;justify-content:center;border:2px solid var(--marley)}
+  .setnum{position:absolute;bottom:-18px;font-family:var(--num);font-size:10.5px;letter-spacing:1px;color:var(--dust);text-transform:uppercase}
+
+  /* current-set logging panel */
+  .logpanel{margin-top:26px;background:var(--raised);border-radius:12px;padding:12px}
+  .steppers{display:flex;gap:10px}
+  .step{flex:1;background:var(--marley);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;align-items:center;gap:8px}
+  .step .lab{font-family:var(--num);text-transform:uppercase;font-size:10px;letter-spacing:1.5px;color:var(--dust)}
+  .step .val{font-family:var(--num);font-weight:700;font-size:22px;font-variant-numeric:tabular-nums;margin-left:auto}
+  .step button{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--wings);color:var(--chalk);font-size:18px;font-family:var(--body)}
+  .failrow{display:flex;align-items:center;gap:10px;margin-top:10px}
+  .failrow .toggle{width:44px;height:26px;border-radius:999px;background:var(--marley);border:1px solid var(--line);position:relative}
+  .failrow .toggle i{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--dust)}
+  .failrow span{font-size:13px;color:var(--dust)}
+  .btn{display:block;width:100%;border:none;border-radius:12px;padding:14px;font-family:var(--num);font-weight:700;letter-spacing:1.5px;text-transform:uppercase;font-size:14px;margin-top:12px;cursor:pointer}
+  .btn.primary{background:var(--satin);color:#231613}
+  .btn.ghost{background:transparent;color:var(--chalk);border:1px solid rgba(237,230,220,.25)}
+
+  /* collapsed exercises */
+  .row{display:flex;align-items:center;gap:10px;padding:13px 14px}
+  .row+.row{border-top:1px solid var(--line)}
+  .row .nm{font-size:14.5px;font-weight:600}
+  .row .meta{font-family:var(--num);font-size:13px;color:var(--dust);margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .row .tick{color:var(--satin);font-size:13px;width:16px;text-align:center}
+  .row.dim .nm{color:var(--dust);font-weight:500}
+
+  /* ---------- progress ---------- */
+  .chips{display:flex;gap:8px;overflow:hidden}
+  .chip{font-size:12.5px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);color:var(--dust);white-space:nowrap}
+  .chip.on{background:var(--raised);color:var(--chalk);border-color:rgba(227,166,146,.6)}
+  .seg{display:flex;background:var(--wings);border:1px solid var(--line);border-radius:10px;padding:3px;width:max-content}
+  .seg span{font-family:var(--num);text-transform:uppercase;letter-spacing:1.2px;font-size:11px;padding:6px 12px;border-radius:8px;color:var(--dust)}
+  .seg .on{background:var(--raised);color:var(--chalk)}
+  .statline{display:flex;align-items:baseline;gap:8px}
+  .statline .big{font-family:var(--num);font-weight:700;font-size:34px;color:var(--chalk);font-variant-numeric:tabular-nums}
+  .statline .big small{font-size:18px;font-weight:600}
+  .statline .cap{font-size:12.5px;color:var(--dust)}
+  .chart-cap{font-size:11.5px;color:var(--dust);margin-top:6px}
+  .chart-cap b{color:var(--rosin);font-weight:600}
+  svg text{font-family:var(--num)}
+
+  .hrow{display:flex;gap:10px;padding:12px 2px;align-items:baseline}
+  .hrow+.hrow{border-top:1px solid var(--line)}
+  .hrow .d{font-family:var(--num);font-size:12px;color:var(--dust);width:64px;flex-shrink:0}
+  .hrow .day{font-size:13.5px;font-weight:600;width:46px}
+  .hrow .sets{font-family:var(--num);font-size:12.5px;color:var(--dust);margin-left:auto;font-variant-numeric:tabular-nums}
+
+  /* ---------- program ---------- */
+  .weekstrip{display:flex;gap:6px}
+  .wk{flex:1;text-align:center;padding:8px 0 6px;border-radius:9px;border:1px solid var(--line);background:var(--wings)}
+  .wk .n{font-family:var(--num);font-weight:700;font-size:15px}
+  .wk .t{font-family:var(--num);font-size:8.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--dust);display:block;margin-top:1px}
+  .wk.done{background:var(--raised);color:var(--dust)}
+  .wk.cur{border-color:var(--satin);color:var(--satin)}
+  .wk.test .t{color:var(--rosin)}
+  .daycard{display:flex;gap:14px}
+  .daycard .letter{font-family:var(--display);font-size:52px;font-weight:500;color:var(--satin);line-height:1;width:44px;flex-shrink:0}
+  .daycard.next .letter{color:var(--chalk)}
+  .daycard h3{font-size:15.5px;font-weight:650}
+  .daycard h3 em{font-family:var(--display);font-style:italic;font-weight:400;color:var(--dust)}
+  .daycard ul{list-style:none;margin-top:8px}
+  .daycard li{display:flex;font-size:13px;color:var(--dust);padding:3px 0}
+  .daycard li b{color:var(--chalk);font-weight:550}
+  .daycard li span{font-family:var(--num);margin-left:auto;font-variant-numeric:tabular-nums}
+  .badge{font-family:var(--num);text-transform:uppercase;letter-spacing:1.5px;font-size:10px;color:#231613;background:var(--satin);border-radius:999px;padding:3px 9px;margin-left:auto;align-self:flex-start}
+
+  /* ---------- settings ---------- */
+  .set-row{display:flex;align-items:center;padding:14px 2px;gap:12px}
+  .set-row+.set-row{border-top:1px solid var(--line)}
+  .set-row .sl{font-size:14px;font-weight:600}
+  .set-row .sd{font-size:12px;color:var(--dust);margin-top:2px}
+  .set-row .ctrl{margin-left:auto;font-family:var(--num);font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:8px}
+  .mini{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--wings);color:var(--chalk);font-size:15px}
+  .note{font-size:12px;color:var(--dust);line-height:1.5;border:1px dashed rgba(154,143,130,.4);border-radius:10px;padding:10px 12px}
+  .btn.danger{background:transparent;border:1px solid var(--oxblood);color:#D98A82}
+
+  /* ---------- tab bar ---------- */
+  .tabs{display:flex;border-top:1px solid var(--line);background:var(--wings);padding:8px 6px 12px;margin-top:auto}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--dust)}
+  .tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .tab span{font-family:var(--num);font-size:10px;letter-spacing:1.2px;text-transform:uppercase}
+  .tab.on{color:var(--satin)}
+  a:focus-visible,button:focus-visible{outline:2px solid var(--satin);outline-offset:2px}
+  @media (prefers-reduced-motion: no-preference){ .timer .track i{transition:width 1s linear} }
+</style>
+</head>
+<body>
+
+<header class="board-head">
+  <div class="eyebrow">mockup v1 · for review, not code</div>
+  <h1>Gym Trainer</h1>
+  <p>Warm backstage palette (marley black, chalk, pointe-satin, rosin amber) · ballet-program serif for structure,
+     plate-stamp condensed numerals for data · signature: sets logged as a rack of plates.
+     Everything shown is achievable in the vanilla HTML/CSS/JS target — no compromises needed.</p>
+</header>
+
+<div class="frames">
+
+<!-- ============ TODAY ============ -->
+<figure class="stage">
+  <figcaption>1 · Today — mid-workout</figcaption>
+  <div class="phone"><div class="screen">
+    <div class="vhead">
+      <div class="eyebrow">Week 4 · Tue 11 Aug</div>
+      <h2>Day A <span class="sub">— lower, squat focus</span></h2>
+    </div>
+
+    <div class="timer" role="timer">
+      <span class="tlabel">Rest</span>
+      <span class="track"><i></i></span>
+      <span class="tval">1:48</span>
+    </div>
+
+    <div class="card">
+      <div class="row" style="padding:0">
+        <span class="tick">✓</span><span class="nm">Warm-up</span><span class="meta">7 min · done</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ex-top"><h3>Back squat</h3><span class="role">main · 4 × 4–6</span></div>
+      <div class="suggest">Suggested <b>62.5 kg</b> — you hit 6 · 6 · 6 · 6 last time, moving up +2.5</div>
+      <div class="plates">
+        <div class="plate done"><span class="w">62.5</span><span class="r">×6</span><span class="setnum">set 1</span></div>
+        <div class="plate done"><span class="w">62.5</span><span class="r">×5</span><span class="flag" title="reached failure">F</span><span class="setnum">set 2</span></div>
+        <div class="plate now"><span class="w">62.5</span><span class="r">×4–6</span><span class="setnum">now</span></div>
+        <div class="plate next"><span class="w">62.5</span><span class="r">×4–6</span><span class="setnum">set 4</span></div>
+      </div>
+      <div class="logpanel">
+        <div class="steppers">
+          <div class="step"><button aria-label="less weight">−</button><span class="lab">kg</span><span class="val">62.5</span><button aria-label="more weight">+</button></div>
+          <div class="step"><button aria-label="fewer reps">−</button><span class="lab">reps</span><span class="val">5</span><button aria-label="more reps">+</button></div>
+        </div>
+        <div class="failrow"><span class="toggle"><i></i></span><span>Reached failure</span></div>
+        <button class="btn primary">Log set 3</button>
+      </div>
+    </div>
+
+    <div class="card" style="padding:2px 14px">
+      <div class="row"><span class="tick">✓</span><span class="nm">Squat jumps</span><span class="meta">3×5 · done</span></div>
+      <div class="row dim"><span class="tick"></span><span class="nm">Romanian deadlift</span><span class="meta">3×5–7 · 57.5 kg</span></div>
+      <div class="row dim"><span class="tick"></span><span class="nm">Bulgarian split squat</span><span class="meta">3×5–7 · 18 kg</span></div>
+      <div class="row dim"><span class="tick"></span><span class="nm">Pallof press</span><span class="meta">3×8 · 20 kg</span></div>
+      <div class="row dim"><span class="tick"></span><span class="nm">Weighted plank</span><span class="meta">3×30 s · +10 kg</span></div>
+    </div>
+
+    <button class="btn ghost">Finish workout</button>
+
+    <nav class="tabs">
+      <span class="tab on"><svg viewBox="0 0 24 24"><path d="M3 12h2m14 0h2M7 12h10M7 8v8M17 8v8M5 10v4M19 10v4"/></svg><span>Today</span></span>
+      <span class="tab"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16M7 15l4-5 3 3 5-7"/></svg><span>Progress</span></span>
+      <span class="tab"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg><span>Program</span></span>
+      <span class="tab"><svg viewBox="0 0 24 24"><path d="M5 8h14M5 16h14M9 5v6M15 13v6"/></svg><span>Settings</span></span>
+    </nav>
+  </div></div>
+</figure>
+
+<!-- ============ PROGRESS ============ -->
+<figure class="stage">
+  <figcaption>2 · Progress — week 4 of 8</figcaption>
+  <div class="phone"><div class="screen">
+    <div class="vhead">
+      <div class="eyebrow">Block 1 · Week 4 of 8</div>
+      <h2>Progress</h2>
+    </div>
+
+    <div class="chips">
+      <span class="chip on">Back squat</span><span class="chip">Deadlift</span><span class="chip">Overhead press</span><span class="chip">Hip&nbsp;thrust</span>
+    </div>
+    <div class="seg"><span class="on">Est. 1RM</span><span>Top set</span></div>
+
+    <div class="card">
+      <div class="statline"><span class="big">+7.9<small> kg</small></span><span class="cap">est. 1RM since week 1</span></div>
+
+      <svg viewBox="0 0 342 200" width="100%" role="img" aria-label="Back squat estimated one-rep max by week: 65, 68.3, 70.1, 72.9 kilograms over weeks one to four; weeks five to eight not yet logged">
+        <!-- grid -->
+        <line x1="30" y1="166" x2="334" y2="166" stroke="rgba(237,230,220,.14)"/>
+        <line x1="30" y1="89"  x2="334" y2="89"  stroke="rgba(237,230,220,.07)"/>
+        <line x1="30" y1="12"  x2="334" y2="12"  stroke="rgba(237,230,220,.07)"/>
+        <text x="26" y="170" text-anchor="end" font-size="10" fill="#9A8F82">60</text>
+        <text x="26" y="93"  text-anchor="end" font-size="10" fill="#9A8F82">70</text>
+        <text x="26" y="16"  text-anchor="end" font-size="10" fill="#9A8F82">80</text>
+        <!-- crosshair on hovered week 4 -->
+        <line x1="162.6" y1="12" x2="162.6" y2="166" stroke="rgba(237,230,220,.18)" stroke-dasharray="3 4"/>
+        <!-- series -->
+        <polyline points="34,127.5 76.9,102.1 119.7,88.2 162.6,66.7" fill="none" stroke="#D26E42" stroke-width="2"/>
+        <circle cx="34"    cy="127.5" r="4.5" fill="#D26E42" stroke="#26211D" stroke-width="2"/>
+        <circle cx="76.9"  cy="102.1" r="4.5" fill="#D26E42" stroke="#26211D" stroke-width="2"/>
+        <circle cx="119.7" cy="88.2"  r="4.5" fill="#D26E42" stroke="#26211D" stroke-width="2"/>
+        <circle cx="162.6" cy="66.7"  r="5.5" fill="#D26E42" stroke="#26211D" stroke-width="2"/>
+        <!-- tooltip (hover state shown) -->
+        <rect x="176" y="34" width="128" height="36" rx="8" fill="#2E2823" stroke="rgba(237,230,220,.14)"/>
+        <text x="188" y="49" font-size="10" fill="#9A8F82">WEEK 4 · TUE 11 AUG</text>
+        <text x="188" y="63" font-size="12" font-weight="700" fill="#EDE6DC">72.9 kg est. 1RM</text>
+        <!-- x axis -->
+        <text x="34"    y="183" text-anchor="middle" font-size="10" fill="#9A8F82">wk 1</text>
+        <text x="76.9"  y="183" text-anchor="middle" font-size="10" fill="#9A8F82">2</text>
+        <text x="119.7" y="183" text-anchor="middle" font-size="10" fill="#9A8F82">3</text>
+        <text x="162.6" y="183" text-anchor="middle" font-size="10" fill="#EDE6DC" font-weight="700">4</text>
+        <text x="205.4" y="183" text-anchor="middle" font-size="10" fill="#5C554D">5</text>
+        <text x="248.3" y="183" text-anchor="middle" font-size="10" fill="#5C554D">6</text>
+        <text x="291.1" y="183" text-anchor="middle" font-size="10" fill="#5C554D">7</text>
+        <text x="334"   y="183" text-anchor="middle" font-size="10" fill="#D9A441">8</text>
+      </svg>
+      <div class="chart-cap">Estimated 1RM (Epley), best set per session · <b>week 8 = all-out test</b></div>
+    </div>
+
+    <div class="card">
+      <div class="hrow"><span class="d">Tue 11 Aug</span><span class="day">Day A</span><span class="sets">62.5 × 6·5 — in progress</span></div>
+      <div class="hrow"><span class="d">Sat 8 Aug</span><span class="day">Day C</span><span class="sets">DL 85 × 5·4·4·3 F</span></div>
+      <div class="hrow"><span class="d">Thu 6 Aug</span><span class="day">Day B</span><span class="sets">OHP 32.5 × 6·5·5·4 F</span></div>
+      <div class="hrow"><span class="d">Tue 4 Aug</span><span class="day">Day A</span><span class="sets">60 × 6·6·6·6</span></div>
+    </div>
+
+    <nav class="tabs">
+      <span class="tab"><svg viewBox="0 0 24 24"><path d="M3 12h2m14 0h2M7 12h10M7 8v8M17 8v8M5 10v4M19 10v4"/></svg><span>Today</span></span>
+      <span class="tab on"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16M7 15l4-5 3 3 5-7"/></svg><span>Progress</span></span>
+      <span class="tab"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg><span>Program</span></span>
+      <span class="tab"><svg viewBox="0 0 24 24"><path d="M5 8h14M5 16h14M9 5v6M15 13v6"/></svg><span>Settings</span></span>
+    </nav>
+  </div></div>
+</figure>
+
+<!-- ============ PROGRAM ============ -->
+<figure class="stage">
+  <figcaption>3 · Program — the block</figcaption>
+  <div class="phone"><div class="screen">
+    <div class="vhead">
+      <div class="eyebrow">8-week block · started 21 Jul</div>
+      <h2>Program</h2>
+    </div>
+
+    <div class="weekstrip">
+      <div class="wk done"><span class="n">1</span><span class="t">cal</span></div>
+      <div class="wk done"><span class="n">2</span><span class="t"></span></div>
+      <div class="wk done"><span class="n">3</span><span class="t"></span></div>
+      <div class="wk cur"><span class="n">4</span><span class="t">now</span></div>
+      <div class="wk"><span class="n">5</span><span class="t"></span></div>
+      <div class="wk"><span class="n">6</span><span class="t"></span></div>
+      <div class="wk"><span class="n">7</span><span class="t"></span></div>
+      <div class="wk test"><span class="n">8</span><span class="t">test</span></div>
+    </div>
+
+    <div class="card daycard next">
+      <div class="letter">A</div>
+      <div style="flex:1">
+        <h3 style="display:flex">Lower <em>&nbsp;— squat focus</em><span class="badge">up next</span></h3>
+        <ul>
+          <li><b>Back squat</b><span>4 × 4–6 · 62.5</span></li>
+          <li><b>Romanian deadlift</b><span>3 × 5–7 · 57.5</span></li>
+          <li><b>Bulgarian split squat</b><span>3 × 5–7 · 18</span></li>
+          <li>Squat jumps · Pallof press · weighted plank</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card daycard">
+      <div class="letter">B</div>
+      <div style="flex:1">
+        <h3>Upper</h3>
+        <ul>
+          <li><b>Overhead press</b><span>4 × 4–6 · 32.5</span></li>
+          <li><b>Weighted pull-up</b><span>4 × 4–6 · +5</span></li>
+          <li><b>DB bench press</b><span>3 × 5–7 · 22</span></li>
+          <li><b>Chest-supported row</b><span>3 × 6–8 · 30</span></li>
+          <li>Med-ball slams · leg raise · side plank</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card daycard">
+      <div class="letter">C</div>
+      <div style="flex:1">
+        <h3>Posterior chain <em>&nbsp;— full body</em></h3>
+        <ul>
+          <li><b>Deadlift</b><span>4 × 3–5 · 85</span></li>
+          <li><b>Hip thrust</b><span>3 × 5–7 · 90</span></li>
+          <li><b>Single-arm DB row</b><span>3 × 5–7 · 24</span></li>
+          <li>Lateral hops · ab-wheel · farmer carry</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="note">Sessions rotate A → B → C on whatever days fit around dance.
+      Every session: 7-min warm-up · plyo primer · heavy lifts (last set of mains to failure) · core · cool-down. Tap a day to edit exercises.</div>
+
+    <nav class="tabs">
+      <span class="tab"><svg viewBox="0 0 24 24"><path d="M3 12h2m14 0h2M7 12h10M7 8v8M17 8v8M5 10v4M19 10v4"/></svg><span>Today</span></span>
+      <span class="tab"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16M7 15l4-5 3 3 5-7"/></svg><span>Progress</span></span>
+      <span class="tab on"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg><span>Program</span></span>
+      <span class="tab"><svg viewBox="0 0 24 24"><path d="M5 8h14M5 16h14M9 5v6M15 13v6"/></svg><span>Settings</span></span>
+    </nav>
+  </div></div>
+</figure>
+
+<!-- ============ SETTINGS ============ -->
+<figure class="stage">
+  <figcaption>4 · Settings &amp; backup</figcaption>
+  <div class="phone"><div class="screen">
+    <div class="vhead">
+      <div class="eyebrow">Gym trainer</div>
+      <h2>Settings</h2>
+    </div>
+
+    <div class="card">
+      <div class="set-row">
+        <div><div class="sl">Units</div></div>
+        <div class="ctrl"><span class="seg"><span class="on">kg</span><span>lb</span></span></div>
+      </div>
+      <div class="set-row">
+        <div><div class="sl">Increment — upper body</div><div class="sd">added when you top the rep window</div></div>
+        <div class="ctrl"><button class="mini">−</button>2.5<button class="mini">+</button></div>
+      </div>
+      <div class="set-row">
+        <div><div class="sl">Increment — lower body</div></div>
+        <div class="ctrl"><button class="mini">−</button>5<button class="mini">+</button></div>
+      </div>
+      <div class="set-row">
+        <div><div class="sl">Rest timer</div><div class="sd">starts when you log a set</div></div>
+        <div class="ctrl"><button class="mini">−</button>2:30<button class="mini">+</button></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="set-row">
+        <div><div class="sl">Block</div><div class="sd">started Mon 21 Jul · week 4 of 8</div></div>
+      </div>
+      <button class="btn primary" style="margin-top:4px">Export backup (.json)</button>
+      <button class="btn ghost">Import backup</button>
+      <p class="note" style="margin-top:12px">Your data lives only in this phone's browser. Export a backup after training —
+        clearing browser data would erase your log.</p>
+    </div>
+
+    <div class="card">
+      <button class="btn danger" style="margin-top:0">Start new block (keeps history)</button>
+    </div>
+
+    <nav class="tabs">
+      <span class="tab"><svg viewBox="0 0 24 24"><path d="M3 12h2m14 0h2M7 12h10M7 8v8M17 8v8M5 10v4M19 10v4"/></svg><span>Today</span></span>
+      <span class="tab"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16M7 15l4-5 3 3 5-7"/></svg><span>Progress</span></span>
+      <span class="tab"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg><span>Program</span></span>
+      <span class="tab on"><svg viewBox="0 0 24 24"><path d="M5 8h14M5 16h14M9 5v6M15 13v6"/></svg><span>Settings</span></span>
+    </nav>
+  </div></div>
+</figure>
+
+</div>
+</body>
+</html>
