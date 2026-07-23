@@ -44,7 +44,7 @@ const repRangeText = ex => {
   return range + unit;
 };
 // weight-time exercises (planks, holds) are logged as bodyweight + added load.
-const weightLabel = (ex, weight) => `${ex.logType === 'weight-time' ? '+' : ''}${weight} ${state.settings.unit}`;
+const weightLabel = (ex, weight) => `${ex.logType === 'weight-time' ? '+' : ''}${weight} ${esc(state.settings.unit)}`;
 const round1 = v => Math.round(v * 10) / 10;
 
 function findExercise(exerciseId) {
@@ -67,7 +67,7 @@ function getPending(ex, index, suggestion, loggedSets) {
     pending = {
       exerciseId: ex.id,
       index,
-      weight: suggestion ? suggestion.weight : (last ? last.weight : 20),
+      weight: ex.logType === 'reps-only' ? 0 : suggestion ? suggestion.weight : (last ? last.weight : 20),
       reps: last ? last.reps : ex.repLow,
       toFailure: false,
     };
@@ -75,38 +75,63 @@ function getPending(ex, index, suggestion, loggedSets) {
   return pending;
 }
 
-// Rest timer — UI-only interval state, never persisted (brief: no sound, gym phones are silenced).
-let restStarted = false;
-let restTotal = 0;
-let restRemaining = 0;
+// Rest timer — UI-only, never persisted (brief: no sound, gym phones are silenced).
+// Modeled as a wall-clock end timestamp rather than a counter: remaining is always
+// recomputed from Date.now(), so it's immune to interval drift and can resume
+// correctly after navigating away and back. The 1s tick patches the mounted
+// .timer node directly (never calls render()) so it can't blow away in-progress
+// input elsewhere in the view (e.g. someone mid-keystroke in the notes textarea).
+let restEndsAt = null; // ms epoch when rest ends; null = never started this draft
+let restTotal = 0;     // seconds, for the track-fill fraction
 let restIntervalId = null;
+
+function restRemainingSeconds() {
+  if (!restEndsAt) return null;
+  return Math.max(0, Math.round((restEndsAt - Date.now()) / 1000));
+}
 function startRestTimer() {
-  restStarted = true;
   restTotal = state.settings.restTimerSec;
-  restRemaining = restTotal;
-  if (restIntervalId) clearInterval(restIntervalId);
-  restIntervalId = setInterval(() => {
-    restRemaining -= 1;
-    if (restRemaining <= 0) {
-      restRemaining = 0;
-      clearInterval(restIntervalId);
-      restIntervalId = null;
-    }
-    render();
-  }, 1000);
+  restEndsAt = Date.now() + restTotal * 1000;
+  ensureRestTicking();
 }
 function stopRestTimer() {
   if (restIntervalId) { clearInterval(restIntervalId); restIntervalId = null; }
 }
-function renderTimer() {
-  if (!restStarted) return '';
-  if (restRemaining <= 0) {
-    return `<div class="timer" role="timer"><span class="tlabel">Rest</span><span class="track"><i style="width:0%"></i></span><span class="tval" style="color:var(--satin)">GO</span></div>`;
+// Idempotent — safe to call on every Today render, including after navigating
+// back from another tab, so the interval resumes from restEndsAt if it's due.
+function ensureRestTicking() {
+  if (restIntervalId) return;
+  const remaining = restRemainingSeconds();
+  if (remaining === null || remaining <= 0) return;
+  restIntervalId = setInterval(updateTimerDOM, 1000);
+}
+function updateTimerDOM() {
+  const el = document.getElementById('rest-timer');
+  if (!el) { stopRestTimer(); return; } // not mounted (navigated away) — nothing to patch
+  const remaining = restRemainingSeconds();
+  const track = el.querySelector('.track i');
+  const tval = el.querySelector('.tval');
+  if (remaining === null || remaining <= 0) {
+    track.style.width = '0%';
+    tval.textContent = 'GO';
+    tval.style.color = 'var(--satin)';
+    stopRestTimer();
+    return;
   }
-  const mins = Math.floor(restRemaining / 60);
-  const secs = String(restRemaining % 60).padStart(2, '0');
-  const pct = Math.round((restRemaining / restTotal) * 100);
-  return `<div class="timer" role="timer"><span class="tlabel">Rest</span><span class="track"><i style="width:${pct}%"></i></span><span class="tval">${mins}:${secs}</span></div>`;
+  track.style.width = Math.round((remaining / restTotal) * 100) + '%';
+  tval.textContent = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`;
+  tval.style.color = '';
+}
+function renderTimer() {
+  const remaining = restRemainingSeconds();
+  if (remaining === null) return '';
+  if (remaining <= 0) {
+    return `<div class="timer" id="rest-timer" role="timer"><span class="tlabel">Rest</span><span class="track"><i style="width:0%"></i></span><span class="tval" style="color:var(--satin)">GO</span></div>`;
+  }
+  const mins = Math.floor(remaining / 60);
+  const secs = String(remaining % 60).padStart(2, '0');
+  const pct = Math.round((remaining / restTotal) * 100);
+  return `<div class="timer" id="rest-timer" role="timer"><span class="tlabel">Rest</span><span class="track"><i style="width:${pct}%"></i></span><span class="tval">${mins}:${secs}</span></div>`;
 }
 
 function renderExpandedCard(ex, draft) {
@@ -117,21 +142,22 @@ function renderExpandedCard(ex, draft) {
   const nextIndex = loggedSets.length;
   const p = getPending(ex, nextIndex, suggestion, loggedSets);
 
+  const showWeight = ex.logType !== 'reps-only'; // bodyweight exercises have no meaningful kg value
   let plates = '';
   for (let i = 0; i < ex.sets; i++) {
     if (i < loggedSets.length) {
       const s = loggedSets[i];
       plates += `<div class="plate done" data-action="undo-set" data-exercise="${ex.id}" data-index="${i}">
-        <span class="w">${s.weight}</span><span class="r">×${s.reps}</span>
+        ${showWeight ? `<span class="w">${s.weight}</span>` : ''}<span class="r">×${s.reps}</span>
         ${s.toFailure ? `<span class="flag" title="reached failure">F</span>` : ''}
         <span class="setnum">set ${i + 1}</span></div>`;
     } else if (i === nextIndex) {
       plates += `<div class="plate now">
-        <span class="w">${p.weight}</span><span class="r">×${repRangeText(ex)}</span>
+        ${showWeight ? `<span class="w">${p.weight}</span>` : ''}<span class="r">×${repRangeText(ex)}</span>
         <span class="setnum">now</span></div>`;
     } else {
       plates += `<div class="plate next">
-        <span class="w">${suggestion ? suggestion.weight : p.weight}</span><span class="r">×${repRangeText(ex)}</span>
+        ${showWeight ? `<span class="w">${suggestion ? suggestion.weight : p.weight}</span>` : ''}<span class="r">×${repRangeText(ex)}</span>
         <span class="setnum">set ${i + 1}</span></div>`;
     }
   }
@@ -140,13 +166,17 @@ function renderExpandedCard(ex, draft) {
     ? `<div class="suggest">Suggested <b>${suggestion.weight} ${esc(state.settings.unit)}</b> — ${esc(suggestion.reason)}</div>`
     : `<div class="suggest">Calibration — find a hard-but-clean working weight</div>`;
 
+  const weightStep = showWeight
+    ? `<div class="step"><button aria-label="less weight" data-action="w-down">−</button><span class="lab">${esc(state.settings.unit)}</span><span class="val">${p.weight}</span><button aria-label="more weight" data-action="w-up">+</button></div>`
+    : '';
+
   return `<div class="card">
     <div class="ex-top"><h3>${esc(ex.name)}</h3><span class="role">${esc(ex.role)} · ${ex.sets} × ${repRangeText(ex)}</span></div>
     ${suggestLine}
     <div class="plates">${plates}</div>
     <div class="logpanel">
       <div class="steppers">
-        <div class="step"><button aria-label="less weight" data-action="w-down">−</button><span class="lab">${esc(state.settings.unit)}</span><span class="val">${p.weight}</span><button aria-label="more weight" data-action="w-up">+</button></div>
+        ${weightStep}
         <div class="step"><button aria-label="fewer reps" data-action="r-down">−</button><span class="lab">reps</span><span class="val">${p.reps}</span><button aria-label="more reps" data-action="r-up">+</button></div>
       </div>
       <div class="failrow" data-action="toggle-fail" style="min-height:44px;cursor:pointer">
@@ -197,7 +227,7 @@ function finishWorkout() {
     if (!confirm('Nothing logged — discard this workout?')) return;
     state.draft = null;
     pending = null;
-    restStarted = false;
+    restEndsAt = null;
     stopRestTimer();
     save();
     render();
@@ -206,7 +236,7 @@ function finishWorkout() {
   state.sessions.push({ id: 's-' + Date.now(), date: draft.date, dayId: draft.dayId, blockId: currentBlockId(state), entries });
   state.draft = null;
   pending = null;
-  restStarted = false;
+  restEndsAt = null;
   stopRestTimer();
   save();
   ui.view = 'progress';
@@ -243,7 +273,7 @@ function renderToday() {
     </div>
   </div>`;
 
-  return `<div class="vhead">
+  const html = `<div class="vhead">
       <div class="eyebrow">Week ${dayWeek(state, draft.dayId)} · ${formatDate(draft.date)}</div>
       <h2>Day ${esc(draft.dayId)} <span class="sub">— ${esc(day.name)}${day.sub ? ', ' + esc(day.sub) : ''}</span></h2>
     </div>
@@ -253,6 +283,8 @@ function renderToday() {
     ${renderExerciseCards(day, draft)}
     ${cooldownHtml}
     <button class="btn ghost" data-action="finish">Finish workout</button>`;
+  ensureRestTicking(); // resumes the tick interval if restEndsAt is still in the future (e.g. after navigating back from another tab)
+  return html;
 }
 views.today = renderToday;
 
@@ -307,7 +339,10 @@ document.getElementById('view').addEventListener('click', e => {
   }
 });
 
-document.getElementById('view').addEventListener('change', e => {
+// Saved on every keystroke (not just on blur/change) so a full render triggered
+// elsewhere (or a future change to this code) can never lose in-progress typing —
+// the draft is never more than one keystroke behind what's on screen.
+function saveNote(e) {
   const el = e.target.closest('[data-action="note"]');
   if (!el) return;
   const draft = state.draft;
@@ -315,7 +350,9 @@ document.getElementById('view').addEventListener('change', e => {
   const entry = draft.entries[exerciseId] || (draft.entries[exerciseId] = { sets: [], note: '' });
   entry.note = el.value;
   save();
-});
+}
+document.getElementById('view').addEventListener('input', saveNote);
+document.getElementById('view').addEventListener('change', saveNote); // harmless duplicate — same handler, e.g. for non-typed value changes
 
 /* ================= end Today view ================= */
 
