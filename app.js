@@ -846,3 +846,5 @@ document.querySelector('.tabs').addEventListener('click', e => {
   if (tab) { ui.view = tab.dataset.view; render(); }
 });
 render();
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
