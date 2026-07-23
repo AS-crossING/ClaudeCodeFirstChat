@@ -744,7 +744,7 @@ Keep all component classes (`.vhead`, `.card`, `.timer`, `.plates`, `.plate`, `.
 </html>
 ```
 
-(The `.tab svg` stroke styling from the mockup applies; add `.tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}` if not already copied. The `#storage-warning` card lives outside `#view` so `save()` can toggle it without a re-render wiping it; style it with `.storage-warning{position:sticky;top:8px;z-index:10;max-width:520px;margin:0 auto 14px;border-color:var(--oxblood)}` near the `main#view` rule in `style.css`.)
+(The `.tab svg` stroke styling from the mockup applies; add `.tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}` if not already copied. The `#storage-warning` card lives outside `#view` so `save()` can toggle it without a re-render wiping it; style it with `.card.storage-warning{position:sticky;top:8px;z-index:10;max-width:520px;margin:0 auto 14px;border-color:var(--oxblood)}` near the `main#view` rule in `style.css` — the `.card` prefix is required so the rule out-specifies `.card`'s own `border` shorthand, which otherwise resets `border-color` back to `var(--line)`.)
 
 - [ ] **Step 3: Create `app.js` shell**
 
