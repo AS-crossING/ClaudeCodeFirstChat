@@ -431,6 +431,9 @@ document.getElementById('view').addEventListener('click', e => {
       if (!confirm('Start a new block? Training history is kept, but the Program view resets to week 1.')) break;
       state.blocks.push({ startedAt: todayISO() });
       state.draft = null;
+      pending = null;
+      restEndsAt = null;
+      stopRestTimer();
       save();
       render();
       break;
@@ -794,7 +797,9 @@ views.settings = renderSettings;
 // state returned by store.importJSON wholesale-replaces the in-memory state
 // (per the append-only-sessions invariant, this is how backups are restored);
 // on failure state/storage are provably untouched — importJSON throws before
-// returning anything, so nothing here runs except setting the note.
+// returning anything, so nothing here runs except setting the note. The try
+// wraps only the importJSON call itself, so a bug in save()/render() can never
+// be mislabeled as an "invalid backup" error.
 document.getElementById('view').addEventListener('change', e => {
   const el = e.target.closest('[data-action="import-file"]');
   if (!el) return;
@@ -802,18 +807,24 @@ document.getElementById('view').addEventListener('change', e => {
   if (!file) return;
   const reader = new FileReader();
   reader.onload = () => {
+    let result;
     try {
-      state = store.importJSON(String(reader.result));
-      importError = '';
-      save();
-      render();
+      result = store.importJSON(String(reader.result));
     } catch (err) {
       importError = err.message;
+      el.value = ''; // allow re-selecting the same filename to fire 'change' again
       render();
+      return;
     }
+    state = result;
+    importError = '';
+    el.value = ''; // allow re-selecting the same filename to fire 'change' again
+    save();
+    render();
   };
   reader.onerror = () => {
     importError = 'Could not read that file.';
+    el.value = ''; // allow re-selecting the same filename to fire 'change' again
     render();
   };
   reader.readAsText(file);

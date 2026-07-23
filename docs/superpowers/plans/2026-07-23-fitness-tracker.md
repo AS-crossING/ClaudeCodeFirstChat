@@ -969,7 +969,7 @@ Behavior contract:
 1. Mockup frame 4 markup. Units segmented control writes `settings.unit` (label only — a `.sd` line states `labels only — stored weights are never converted`). Upper increment ± steps 0.5 (min 0.5); lower ± steps 2.5 (min 2.5); rest timer ± steps 15 s (min 30 s, shown `m:ss`). All changes `save()` + re-render.
 2. **Export:** build `Blob` from `store.exportJSON(state)`, download via temporary `<a download="gym-trainer-backup-{todayISO()}.json">`, `URL.revokeObjectURL` after click.
 3. **Import:** hidden `<input type="file" accept="application/json">`; on choose, `FileReader.readAsText`, then `state = store.importJSON(text)` in try/catch — on success `save()` + full `render()`; on failure show the thrown message in a `.note` (never touches existing data).
-4. **Block card:** `started {blocks.at(-1).startedAt} · week {blockWeek} of 8`; `Start new block (keeps history)` in `.btn.danger` with `confirm()`; on confirm push `{ startedAt: todayISO() }` to `state.blocks`, clear `state.draft`, `save()`, re-render.
+4. **Block card:** `started {blocks.at(-1).startedAt} · week {blockWeek} of 8`; `Start new block (keeps history)` in `.btn.danger` with `confirm()`; on confirm push `{ startedAt: todayISO() }` to `state.blocks`, clear `state.draft`, reset in-progress set + rest timer state, `save()`, re-render.
 5. The mockup's localStorage warning `.note` verbatim.
 
 - [ ] **Step 2: Run `npm test`** — Expected: PASS.
