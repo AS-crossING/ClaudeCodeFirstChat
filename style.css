@@ -124,6 +124,14 @@ svg text{font-family:var(--num)}
 .daycard li span{font-family:var(--num);margin-left:auto;font-variant-numeric:tabular-nums}
 .badge{font-family:var(--num);text-transform:uppercase;letter-spacing:1.5px;font-size:10px;color:#231613;background:var(--satin);border-radius:999px;padding:3px 9px;margin-left:auto;align-self:flex-start}
 
+/* ---------- program edit mode ---------- */
+.exrow{padding:10px 0;border-top:1px solid var(--line)}
+.exrow input[type="text"]{width:100%;background:var(--marley);border:1px solid var(--line);border-radius:8px;color:var(--chalk);font:inherit;font-size:14px;padding:8px 10px;min-height:44px}
+.exctrl{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}
+.exctrl input[type="number"]{width:52px;background:var(--marley);border:1px solid var(--line);border-radius:8px;color:var(--chalk);font:inherit;font-size:14px;padding:8px 4px;min-height:44px;text-align:center}
+.exctrl select{background:var(--marley);border:1px solid var(--line);border-radius:8px;color:var(--chalk);font:inherit;font-size:12px;padding:8px 4px;min-height:44px}
+.exctrl .x{color:var(--dust);font-family:var(--num);font-size:12px}
+
 /* ---------- settings ---------- */
 .set-row{display:flex;align-items:center;padding:14px 2px;gap:12px}
 .set-row+.set-row{border-top:1px solid var(--line)}

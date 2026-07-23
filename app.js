@@ -14,7 +14,7 @@ catch (e) {
     `<div class="card"><p class="note">Saved data is from a newer app version. Refresh after updating; nothing was changed.</p></div>`;
   throw e;
 }
-const ui = { view: 'today', exerciseId: 'back-squat', metric: 'e1rm' };
+const ui = { view: 'today', exerciseId: 'back-squat', metric: 'e1rm', editingDay: null };
 export const save = () => {
   let broken = false;
   try { store.save(state); }
@@ -24,7 +24,6 @@ export const save = () => {
 export { state, ui, store };
 
 const views = {
-  program: () => `<div class="vhead"><h2>Program</h2></div><div class="card"><p class="note">Coming in Task 9.</p></div>`,
   settings: () => `<div class="vhead"><h2>Settings</h2></div><div class="card"><p class="note">Coming in Task 10.</p></div>`,
 };
 
@@ -344,6 +343,36 @@ document.getElementById('view').addEventListener('click', e => {
       ui.metric = el.dataset.metric;
       render();
       break;
+    case 'edit-day':
+      ui.editingDay = ui.editingDay === el.dataset.day ? null : el.dataset.day;
+      render();
+      break;
+    case 'add-ex': {
+      const day = state.program.days.find(d => d.id === el.dataset.day);
+      day.exercises.push({ id: 'x-' + Date.now(), name: 'New exercise', role: 'secondary', sets: 3, repLow: 5, repHigh: 7, increment: 'upper', logType: 'weight-reps' });
+      save();
+      render();
+      break;
+    }
+    case 'del-ex': {
+      const day = state.program.days.find(d => d.id === el.dataset.day);
+      const idx = day.exercises.findIndex(x => x.id === el.dataset.ex);
+      if (idx === -1) break; // already gone (e.g. stale DOM from a race) — no-op
+      day.exercises.splice(idx, 1); // history in sessions is untouched; history views optional-chain unknown ids
+      save();
+      render();
+      break;
+    }
+    case 'move-ex-up': case 'move-ex-down': {
+      const day = state.program.days.find(d => d.id === el.dataset.day);
+      const idx = day.exercises.findIndex(x => x.id === el.dataset.ex);
+      const swapWith = idx + (el.dataset.action === 'move-ex-up' ? -1 : 1);
+      if (idx === -1 || swapWith < 0 || swapWith >= day.exercises.length) break; // at an edge — no-op
+      [day.exercises[idx], day.exercises[swapWith]] = [day.exercises[swapWith], day.exercises[idx]];
+      save();
+      render();
+      break;
+    }
   }
 });
 
@@ -501,6 +530,137 @@ function renderProgress() {
 views.progress = renderProgress;
 
 /* ================= end Progress view ================= */
+
+/* ================= Program view (Task 9) ================= */
+
+const formatDateShort = iso => {
+  const d = new Date(iso + 'T00:00:00');
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+};
+
+function renderWeekStrip() {
+  const cur = blockWeek(state);
+  let cells = '';
+  for (let w = 1; w <= 8; w++) {
+    const cls = ['wk'];
+    if (w < cur) cls.push('done');
+    if (w === cur) cls.push('cur');
+    if (w === 8) cls.push('test');
+    // fixed labels (cal/test) win over the transient "now" label on the current week.
+    const label = w === 1 ? 'cal' : w === 8 ? 'test' : (w === cur ? 'now' : '');
+    cells += `<div class="${cls.join(' ')}"><span class="n">${w}</span><span class="t">${label}</span></div>`;
+  }
+  return `<div class="weekstrip">${cells}</div>`;
+}
+
+// "Progressed" (main/secondary) exercises get their own weighted line; plyo/core
+// exercises are grouped on the trailing muted line — matches all three days of
+// mockup frame 3 exactly (verified against DEFAULT_PROGRAM's role assignments).
+const isProgressed = ex => ex.role === 'main' || ex.role === 'secondary';
+
+function renderDayView(day) {
+  const next = day.id === nextDayId(state);
+  const progressed = day.exercises.filter(isProgressed);
+  const grouped = day.exercises.filter(ex => !isProgressed(ex));
+
+  const items = progressed.map(ex => {
+    const suggestion = suggestNext(ex, exerciseHistory(state, ex.id), state.settings);
+    const weightPart = suggestion ? ` · ${suggestion.weight}` : ''; // blank during calibration
+    return `<li><b>${esc(ex.name)}</b><span>${ex.sets} × ${repRangeText(ex)}${weightPart}</span></li>`;
+  }).join('');
+  const groupedLi = grouped.length ? `<li>${grouped.map(ex => esc(ex.name)).join(' · ')}</li>` : '';
+  const badge = next ? '<span class="badge">up next</span>' : '';
+  const sub = day.sub ? ` <em>&nbsp;— ${esc(day.sub)}</em>` : '';
+
+  return `<div class="card daycard${next ? ' next' : ''}">
+    <div class="letter">${esc(day.id)}</div>
+    <div style="flex:1">
+      <h3${badge ? ' style="display:flex"' : ''}>${esc(day.name)}${sub}${badge}</h3>
+      <ul>${items}${groupedLi}</ul>
+      <button class="btn ghost" data-action="edit-day" data-day="${esc(day.id)}" style="margin-top:10px">Edit</button>
+    </div>
+  </div>`;
+}
+
+function renderDayEdit(day) {
+  const rows = day.exercises.map((ex, i) => {
+    const sel = v => (ex.increment || '') === v ? ' selected' : '';
+    return `<div class="exrow">
+      <input type="text" data-action="edit-ex-field" data-day="${esc(day.id)}" data-ex="${esc(ex.id)}" data-field="name" value="${esc(ex.name)}">
+      <div class="exctrl">
+        <input type="number" min="1" data-action="edit-ex-field" data-day="${esc(day.id)}" data-ex="${esc(ex.id)}" data-field="sets" value="${ex.sets}">
+        <span class="x">×</span>
+        <input type="number" min="1" data-action="edit-ex-field" data-day="${esc(day.id)}" data-ex="${esc(ex.id)}" data-field="repLow" value="${ex.repLow}">
+        <span class="x">–</span>
+        <input type="number" min="1" data-action="edit-ex-field" data-day="${esc(day.id)}" data-ex="${esc(ex.id)}" data-field="repHigh" value="${ex.repHigh}">
+        <select data-action="edit-ex-field" data-day="${esc(day.id)}" data-ex="${esc(ex.id)}" data-field="increment">
+          <option value="upper"${sel('upper')}>upper</option>
+          <option value="lower"${sel('lower')}>lower</option>
+          <option value=""${sel('')}>–</option>
+        </select>
+        <button class="mini" data-action="move-ex-up" data-day="${esc(day.id)}" data-ex="${esc(ex.id)}" aria-label="move ${esc(ex.name)} up"${i === 0 ? ' disabled' : ''}>↑</button>
+        <button class="mini" data-action="move-ex-down" data-day="${esc(day.id)}" data-ex="${esc(ex.id)}" aria-label="move ${esc(ex.name)} down"${i === day.exercises.length - 1 ? ' disabled' : ''}>↓</button>
+        <button class="mini" data-action="del-ex" data-day="${esc(day.id)}" data-ex="${esc(ex.id)}" aria-label="delete ${esc(ex.name)}">✕</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  return `<div class="card">
+    <div class="daycard" style="margin-bottom:2px">
+      <div class="letter">${esc(day.id)}</div>
+      <div style="flex:1;display:flex;align-items:center;gap:8px">
+        <h3 style="flex:1">${esc(day.name)}</h3>
+        <button class="btn ghost" data-action="edit-day" data-day="${esc(day.id)}" style="width:auto;margin-top:0;padding:0 16px;min-height:44px;display:inline-flex;align-items:center">Done</button>
+      </div>
+    </div>
+    ${rows}
+    <button class="btn ghost" data-action="add-ex" data-day="${esc(day.id)}">Add exercise</button>
+  </div>`;
+}
+
+function renderProgram() {
+  const startedAt = state.blocks[currentBlockId(state)].startedAt;
+  return `<div class="vhead">
+      <div class="eyebrow">8-week block · started ${formatDateShort(startedAt)}</div>
+      <h2>Program</h2>
+    </div>
+    ${renderWeekStrip()}
+    ${state.program.days.map(day => ui.editingDay === day.id ? renderDayEdit(day) : renderDayView(day)).join('')}
+    <p class="note">Sessions rotate A → B → C on whatever days fit around dance.
+      Every session: 7-min warm-up · plyo primer · heavy lifts (last set of mains to failure) · core · cool-down. Tap a day to edit exercises.</p>`;
+}
+views.program = renderProgram;
+
+// Exercise-field edits commit on 'change' (blur/select-choice/spinner-release), not
+// 'input' — a full render() happens on every commit (this app never diffs the DOM),
+// so re-rendering mid-keystroke would steal focus out from under the typist.
+document.getElementById('view').addEventListener('change', e => {
+  const el = e.target.closest('[data-action="edit-ex-field"]');
+  if (!el) return;
+  const day = state.program.days.find(d => d.id === el.dataset.day);
+  const ex = day && day.exercises.find(x => x.id === el.dataset.ex);
+  if (!ex) return;
+  const field = el.dataset.field;
+  if (field === 'name') {
+    ex.name = el.value;
+  } else if (field === 'increment') {
+    ex.increment = el.value === '' ? null : el.value;
+  } else if (field === 'sets' || field === 'repLow' || field === 'repHigh') {
+    const n = Math.round(Number(el.value));
+    if (!Number.isFinite(n)) { render(); return; } // reject NaN — re-render snaps the input back to the stored value
+    const clamped = Math.max(1, n);
+    ex[field] = clamped;
+    // keep repLow <= repHigh by clamping the *other* field on conflict, never the one just typed
+    if (field === 'repLow' && clamped > ex.repHigh) ex.repHigh = clamped;
+    if (field === 'repHigh' && clamped < ex.repLow) ex.repLow = clamped;
+  } else {
+    return;
+  }
+  save();
+  render();
+});
+
+/* ================= end Program view ================= */
 
 export function render() {
   if (ui.view !== 'today') stopRestTimer(); // UI-only timer must not keep ticking off-screen
