@@ -1,5 +1,5 @@
 import { createStore } from './store.js';
-import { suggestNext, suggestionLine, nextDayId, dayWeek, isTestWeek, exerciseHistory, currentBlockId, blockWeek, chartPoints } from './logic.js';
+import { suggestNext, suggestionLine, nextDayId, dayWeek, isTestWeek, exerciseHistory, currentBlockId, blockWeek, chartPoints, alternatesFor, swapExercise } from './logic.js';
 import { chartSVG } from './chart.js';
 
 export const todayISO = () => new Date().toISOString().slice(0, 10);
@@ -14,7 +14,7 @@ catch (e) {
     `<div class="card"><p class="note">Saved data is from a newer app version. Refresh after updating; nothing was changed.</p></div>`;
   throw e;
 }
-const ui = { view: 'today', exerciseId: 'back-squat', metric: 'e1rm', editingDay: null };
+const ui = { view: 'today', exerciseId: 'back-squat', metric: 'e1rm', editingDay: null, swapFor: null };
 export const save = () => {
   let broken = false;
   try { store.save(state); }
@@ -54,6 +54,50 @@ function findExercise(exerciseId) {
 }
 const stepIncrement = ex => !ex.increment ? 2.5
   : ex.increment === 'lower' ? state.settings.incrementLower : state.settings.incrementUpper;
+
+/* ===== Exercise swap (Program + Today) — shared by both views ===== */
+
+const LOGTYPE_NOTE = {
+  'weight-reps': 'weight × reps',
+  'reps-only': 'reps only',
+  'weight-time': 'weight + time',
+  'weight-dist': 'weight + distance',
+};
+// perSide appended defensively even though the contract calls this a "logType note" —
+// swapping into a unilateral variant (e.g. RDL -> single-leg RDL) changes how it's
+// logged enough that hiding it here would surprise someone mid-workout.
+const altNote = v => (LOGTYPE_NOTE[v.logType] || v.logType) + (v.perSide ? ' · per side' : '');
+
+// Same ⇄ control opens or closes the sheet depending on whether it's already open
+// for this exercise — the action wired to the button flips with the state, so both
+// swap-open and swap-close are real, reachable code paths (not just swap-open twice).
+function swapButtonHtml(ex, dayId, cssClass) {
+  const isOpen = ui.swapFor === ex.id;
+  const action = isOpen ? 'swap-close' : 'swap-open';
+  const label = isOpen ? 'Cancel swap' : 'Swap exercise';
+  return `<button class="${cssClass}" data-action="${action}" data-day="${esc(dayId)}" data-exercise="${esc(ex.id)}" aria-label="${label}" title="${label}">⇄</button>`;
+}
+
+// Inline sheet rendered directly under the row/card that opened it. Unknown/custom
+// exercise ids (alternatesFor returns []) collapse to just the custom-exercise row.
+// The custom row's action differs by view: Program can fall back to the existing
+// add-ex flow in place (already in edit mode); Today deep-links to Program edit
+// instead of trying to grow a whole inline editor into the workout screen.
+function renderSwapSheet(ex, dayId) {
+  const alternates = alternatesFor(ex.id);
+  const rows = alternates.map(v => `<div class="swap-row" data-action="swap-pick" data-day="${esc(dayId)}" data-exercise="${esc(ex.id)}" data-alt="${esc(v.id)}">
+      <span class="sw-name">${esc(v.name)}</span><span class="sw-why">${esc(altNote(v))}</span>
+    </div>`).join('');
+  const customAction = ui.view === 'today' ? 'swap-custom-today' : 'add-ex';
+  const customRow = `<div class="swap-row custom" data-action="${customAction}" data-day="${esc(dayId)}">Custom exercise…</div>`;
+  return `<div class="swap-sheet">
+    <div class="sw-head">Swap ${esc(ex.name)} for…</div>
+    ${rows}
+    ${customRow}
+  </div>`;
+}
+
+/* ===== end exercise swap ===== */
 
 // Transient stepper edits for the set about to be logged — UI-only, never persisted.
 // Identified by (exerciseId, index) so it resets when the active set changes but
@@ -171,8 +215,10 @@ function renderExpandedCard(ex, draft) {
     ? `<div class="step"><button aria-label="less weight" data-action="w-down">−</button><span class="lab">${esc(state.settings.unit)}</span><span class="val">${p.weight}</span><button aria-label="more weight" data-action="w-up">+</button></div>`
     : '';
 
+  const swapSheet = ui.swapFor === ex.id ? renderSwapSheet(ex, draft.dayId) : '';
   return `<div class="card">
-    <div class="ex-top"><h3>${esc(ex.name)}</h3><span class="role">${esc(ex.role)} · ${ex.sets} × ${repRangeText(ex)}</span></div>
+    <div class="ex-top"><h3>${esc(ex.name)}</h3><span class="role">${esc(ex.role)} · ${ex.sets} × ${repRangeText(ex)}</span>${swapButtonHtml(ex, draft.dayId, 'swap-btn')}</div>
+    ${swapSheet}
     ${suggestLine}
     <div class="plates">${plates}</div>
     <div class="logpanel">
@@ -346,6 +392,48 @@ document.getElementById('view').addEventListener('click', e => {
       ui.metric = el.dataset.metric;
       render();
       break;
+    case 'swap-open':
+      ui.swapFor = el.dataset.exercise;
+      render();
+      break;
+    case 'swap-close':
+      ui.swapFor = null;
+      render();
+      break;
+    case 'swap-pick': {
+      const dayId = el.dataset.day;
+      const exerciseId = el.dataset.exercise; // the old id — same as ui.swapFor
+      const altId = el.dataset.alt;
+      // Today quick-swap only: permanent swaps from Program never ask (no session draft
+      // context to protect there). The old draft entry is left as-is either way — this
+      // just warns that its logged sets will read oddly against the new exercise name.
+      if (ui.view === 'today') {
+        const entry = draft && draft.entries[exerciseId];
+        if (entry && entry.sets.length > 0 &&
+            !confirm('Logged sets for this exercise stay in history under the old exercise — swap anyway?')) {
+          break;
+        }
+      }
+      if (!swapExercise(state.program, dayId, exerciseId, altId)) break; // invalid input — no mutation; leave the sheet open
+      ui.swapFor = null;
+      // Active-exercise draft state is keyed by (exerciseId, index): once ex.id changes
+      // this pending would auto-invalidate on next render anyway, but resetting it (and
+      // the rest timer, which is a per-workout, not per-exercise, affordance) explicitly
+      // here makes the "fresh card" behavior obvious rather than incidental.
+      if (ui.view === 'today') { pending = null; restEndsAt = null; stopRestTimer(); }
+      save();
+      render();
+      break;
+    }
+    case 'swap-custom-today': {
+      // Today has no inline exercise editor — deep-link to Program's edit mode for
+      // this day instead of growing a second "add exercise" flow into the workout screen.
+      ui.swapFor = null;
+      ui.view = 'program';
+      ui.editingDay = el.dataset.day;
+      render();
+      break;
+    }
     case 'edit-day':
       ui.editingDay = ui.editingDay === el.dataset.day ? null : el.dataset.day;
       render();
@@ -353,6 +441,7 @@ document.getElementById('view').addEventListener('click', e => {
     case 'add-ex': {
       const day = state.program.days.find(d => d.id === el.dataset.day);
       day.exercises.push({ id: 'x-' + Date.now() + '-' + (newExSeq++), name: 'New exercise', role: 'secondary', sets: 3, repLow: 5, repHigh: 7, increment: 'upper', logType: 'weight-reps' });
+      ui.swapFor = null; // closes the swap sheet when this ran via its "Custom exercise…" row
       save();
       render();
       break;
@@ -362,6 +451,7 @@ document.getElementById('view').addEventListener('click', e => {
       const idx = day.exercises.findIndex(x => x.id === el.dataset.ex);
       if (idx === -1) break; // already gone (e.g. stale DOM from a race) — no-op
       day.exercises.splice(idx, 1); // history in sessions is untouched; history views optional-chain unknown ids
+      if (ui.swapFor === el.dataset.ex) ui.swapFor = null; // its sheet was open — nothing left to swap
       save();
       render();
       break;
@@ -643,10 +733,12 @@ function renderDayEdit(day) {
           <option value="lower"${sel('lower')}>lower</option>
           <option value=""${sel('')}>–</option>
         </select>
+        ${swapButtonHtml(ex, day.id, 'mini')}
         <button class="mini" data-action="move-ex-up" data-day="${esc(day.id)}" data-ex="${esc(ex.id)}" aria-label="move ${esc(ex.name)} up"${i === 0 ? ' disabled' : ''}>↑</button>
         <button class="mini" data-action="move-ex-down" data-day="${esc(day.id)}" data-ex="${esc(ex.id)}" aria-label="move ${esc(ex.name)} down"${i === day.exercises.length - 1 ? ' disabled' : ''}>↓</button>
         <button class="mini" data-action="del-ex" data-day="${esc(day.id)}" data-ex="${esc(ex.id)}" aria-label="delete ${esc(ex.name)}">✕</button>
       </div>
+      ${ui.swapFor === ex.id ? renderSwapSheet(ex, day.id) : ''}
     </div>`;
   }).join('');
 
@@ -822,7 +914,7 @@ export function render() {
 }
 document.querySelector('.tabs').addEventListener('click', e => {
   const tab = e.target.closest('.tab');
-  if (tab) { ui.view = tab.dataset.view; render(); }
+  if (tab) { ui.view = tab.dataset.view; ui.swapFor = null; render(); }
 });
 render();
 
