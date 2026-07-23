@@ -47,7 +47,7 @@ Commit: `feat: re-theme app to morning-studio light palette` + bullets.
 - `alternatesFor(exerciseId) -> variant[]` — other members of the id's group (empty array if the id is unknown/custom).
 - `swapExercise(program, dayId, exerciseId, altId) -> boolean` — mutates `program` in place: finds the exercise in that day, replaces `id`, `name`, `logType`, and `perSide` (set or delete) from the target variant, **keeping the slot's `role`, `sets`, `repLow`, `repHigh`, `increment`** — EXCEPT that a variant may carry scheme overrides `{sets?, repLow?, repHigh?, increment?}` which take precedence (used where the variant's logType differs from its group default, so a rep window never gets reinterpreted as seconds/meters). Returns false (no mutation) if day/exercise/alt not found or altId not in the exercise's group.
 
-**The catalog (exact; grouped by v1 default first):**
+**The catalog (as originally planned; the Post-review fixes below adjusted the mixed-logType groups' schemes and replaced inverted-row with chin-up — `logic.js` is authoritative):**
 
 ```js
 export const ALTERNATE_GROUPS = [

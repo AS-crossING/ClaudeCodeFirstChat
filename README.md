@@ -30,7 +30,7 @@ npm test
 ```
 
 Requires **Node ≥ 22**. This runs `node --test tests/**/*.mjs` against the
-three suites under `tests/` (65 tests total, covering `logic.js`, `store.js`,
+three suites under `tests/` (68 tests total, covering `logic.js`, `store.js`,
 `chart.js`) — pass this exact glob, not `tests/` alone: a bare directory
 argument only works on Node's older recursive-discovery behavior and fails on
 current Node (verified failing on Node 24).
