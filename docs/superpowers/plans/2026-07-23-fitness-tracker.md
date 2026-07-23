@@ -226,8 +226,9 @@ Expected: FAIL — `suggestNext` not exported.
 
 ```js
 export function suggestNext(exercise, history, settings) {
-  if (!history || history.length === 0) return null;
-  const last = history[history.length - 1];
+  const usable = (history || []).filter(e => Array.isArray(e?.sets) && e.sets.length > 0);
+  if (usable.length === 0) return null;
+  const last = usable[usable.length - 1];
   const lastWeight = Math.max(...last.sets.map(s => s.weight || 0));
   const lo = exercise.repLow, hi = exercise.repHigh;
 
@@ -242,7 +243,7 @@ export function suggestNext(exercise, history, settings) {
              reason: `you hit ${last.sets.map(s => s.reps).join(' · ')} last time, moving up +${inc}` };
   }
 
-  const prev = history[history.length - 2];
+  const prev = usable[usable.length - 2];
   const missed = e => e.sets.some(s => s.reps < lo);
   if (prev && missed(last) && missed(prev)) {
     const backed = roundToIncrement(lastWeight * 0.95, inc);

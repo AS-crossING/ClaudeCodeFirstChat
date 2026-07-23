@@ -72,3 +72,17 @@ test('suggestNext: non-progressed logType repeats last values', () => {
   const s = suggestNext(plank, [{ sets: [SET(10, 30), SET(10, 30), SET(10, 25)] }], SETTINGS);
   assert.deepEqual({ w: s.weight, lo: s.targetLow }, { w: 10, lo: 30 });
 });
+test('suggestNext: empty sets array -> null', () => {
+  assert.equal(suggestNext(SQUAT, [{ sets: [] }], SETTINGS), null);
+});
+test('suggestNext: malformed entry (no sets property) -> null', () => {
+  assert.equal(suggestNext(SQUAT, [{}], SETTINGS), null);
+});
+test('suggestNext: mixed valid and empty entries -> uses last usable', () => {
+  const hist = [
+    { sets: [SET(60, 6), SET(60, 6), SET(60, 6), SET(60, 6)] },
+    { sets: [] }
+  ];
+  const s = suggestNext(SQUAT, hist, SETTINGS);
+  assert.equal(s.weight, 65); // skips the empty last entry, uses the first one
+});
