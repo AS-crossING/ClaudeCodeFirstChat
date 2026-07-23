@@ -31,8 +31,9 @@ const views = {
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const parseISODate = iso => new Date(iso + 'T00:00:00');
 const formatDate = iso => {
-  const d = new Date(iso + 'T00:00:00');
+  const d = parseISODate(iso);
   return `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 };
 
@@ -349,7 +350,7 @@ document.getElementById('view').addEventListener('click', e => {
       break;
     case 'add-ex': {
       const day = state.program.days.find(d => d.id === el.dataset.day);
-      day.exercises.push({ id: 'x-' + Date.now(), name: 'New exercise', role: 'secondary', sets: 3, repLow: 5, repHigh: 7, increment: 'upper', logType: 'weight-reps' });
+      day.exercises.push({ id: 'x-' + Date.now() + '-' + (newExSeq++), name: 'New exercise', role: 'secondary', sets: 3, repLow: 5, repHigh: 7, increment: 'upper', logType: 'weight-reps' });
       save();
       render();
       break;
@@ -534,9 +535,13 @@ views.progress = renderProgress;
 /* ================= Program view (Task 9) ================= */
 
 const formatDateShort = iso => {
-  const d = new Date(iso + 'T00:00:00');
+  const d = parseISODate(iso);
   return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
 };
+
+// Disambiguates add-ex ids when two land in the same millisecond (Date.now() alone
+// can collide, and every per-id lookup then silently mutates the first match).
+let newExSeq = 0;
 
 function renderWeekStrip() {
   const cur = blockWeek(state);
