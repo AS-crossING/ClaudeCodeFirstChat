@@ -23,23 +23,23 @@ export function chartSVG({ points = [], totalWeeks = 8, unit = 'kg', highlightLa
 
   parts.push(`<svg viewBox="0 0 342 200" width="100%" role="img" aria-label="progress chart">`);
   for (const [v, op] of [[lo, .14], [(lo + hi) / 2, .07], [hi, .07]]) {
-    parts.push(`<line x1="${X0 - 4}" y1="${y(v).toFixed(1)}" x2="${X1}" y2="${y(v).toFixed(1)}" stroke="rgba(237,230,220,${op})"/>`);
-    if (points.length) parts.push(`<text x="${X0 - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" font-size="10" fill="#9A8F82">${Math.round(v)}</text>`);
+    parts.push(`<line x1="${X0 - 4}" y1="${y(v).toFixed(1)}" x2="${X1}" y2="${y(v).toFixed(1)}" stroke="rgba(30,43,54,${op})"/>`);
+    if (points.length) parts.push(`<text x="${X0 - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" font-size="10" fill="#5C6B76">${Math.round(v)}</text>`);
   }
   if (!points.length) {
-    parts.push(`<text x="171" y="95" text-anchor="middle" font-size="12" fill="#9A8F82">Log a session to see progress</text>`);
+    parts.push(`<text x="171" y="95" text-anchor="middle" font-size="12" fill="#5C6B76">Log a session to see progress</text>`);
   } else {
     if (points.length > 1)
-      parts.push(`<polyline points="${points.map(p => `${x(p.week).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')}" fill="none" stroke="#D26E42" stroke-width="2"/>`);
+      parts.push(`<polyline points="${points.map(p => `${x(p.week).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')}" fill="none" stroke="#2E6DA8" stroke-width="2"/>`);
     points.forEach((p, i) => {
       const last = highlightLast && i === points.length - 1;
-      parts.push(`<circle cx="${x(p.week).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="${last ? 5.5 : 4.5}" fill="#D26E42" stroke="#26211D" stroke-width="2"/>`);
-      if (last) parts.push(`<text x="${x(p.week).toFixed(1)}" y="${(y(p.value) - 12).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#EDE6DC">${p.value} ${unit}</text>`);
+      parts.push(`<circle cx="${x(p.week).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="${last ? 5.5 : 4.5}" fill="#2E6DA8" stroke="#FFFFFF" stroke-width="2"/>`);
+      if (last) parts.push(`<text x="${x(p.week).toFixed(1)}" y="${(y(p.value) - 12).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#1E2B36">${p.value} ${unit}</text>`);
     });
   }
   const loggedWeeks = new Set(points.map(p => p.week));
   for (let w = 1; w <= totalWeeks; w++) {
-    const fill = w === totalWeeks ? '#D9A441' : loggedWeeks.has(w) ? '#9A8F82' : '#5C554D';
+    const fill = w === totalWeeks ? '#8A6D14' : loggedWeeks.has(w) ? '#5C6B76' : '#A9B4BC';
     parts.push(`<text x="${x(w).toFixed(1)}" y="183" text-anchor="middle" font-size="10" fill="${fill}">${w === 1 ? 'wk 1' : w}</text>`);
   }
   parts.push('</svg>');

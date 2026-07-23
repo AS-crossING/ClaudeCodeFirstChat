@@ -112,7 +112,7 @@ function updateTimerDOM() {
   if (remaining === null || remaining <= 0) {
     track.style.width = '0%';
     tval.textContent = 'GO';
-    tval.style.color = 'var(--satin)';
+    tval.style.color = 'var(--brass-deep)';
     stopRestTimer();
     return;
   }
@@ -124,7 +124,7 @@ function renderTimer() {
   const remaining = restRemainingSeconds();
   if (remaining === null) return '';
   if (remaining <= 0) {
-    return `<div class="timer" id="rest-timer" role="timer"><span class="tlabel">Rest</span><span class="track"><i style="width:0%"></i></span><span class="tval" style="color:var(--satin)">GO</span></div>`;
+    return `<div class="timer" id="rest-timer" role="timer"><span class="tlabel">Rest</span><span class="track"><i style="width:0%"></i></span><span class="tval" style="color:var(--brass-deep)">GO</span></div>`;
   }
   const mins = Math.floor(remaining / 60);
   const secs = String(remaining % 60).padStart(2, '0');
@@ -186,9 +186,9 @@ function renderExpandedCard(ex, draft) {
       <button class="btn primary" data-action="log-set" data-exercise="${ex.id}">Log set ${nextIndex + 1}</button>
     </div>
     <details style="margin-top:10px">
-      <summary style="cursor:pointer;color:var(--dust);font-size:12.5px">Notes</summary>
+      <summary style="cursor:pointer;color:var(--slate);font-size:12.5px">Notes</summary>
       <textarea data-action="note" data-exercise="${ex.id}" placeholder="How did it feel?"
-        style="width:100%;margin-top:8px;min-height:60px;background:var(--marley);border:1px solid var(--line);border-radius:8px;color:var(--chalk);padding:8px;font:inherit;font-size:13px">${esc(note)}</textarea>
+        style="width:100%;margin-top:8px;min-height:60px;background:var(--mirror);border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:8px;font:inherit;font-size:13px">${esc(note)}</textarea>
     </details>
   </div>`;
 }
@@ -263,7 +263,7 @@ function renderToday() {
       <span class="meta">${draft.warmup ? '7 min · done' : 'tap when done'}</span>
     </div>
     <details style="margin-top:6px">
-      <summary style="cursor:pointer;color:var(--dust);font-size:12.5px">Movements</summary>
+      <summary style="cursor:pointer;color:var(--slate);font-size:12.5px">Movements</summary>
       <p class="suggest" style="margin-top:6px">20 bodyweight squats · 10 glute bridges · 10 inchworms · hip openers · band pull-aparts</p>
     </details>
   </div>`;
