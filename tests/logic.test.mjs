@@ -276,15 +276,52 @@ test('swapExercise: returns false for unknown day/exercise/altId', () => {
 test('swapExercise: swapping back restores original identity', () => {
   const prog = JSON.parse(JSON.stringify(DEFAULT_PROGRAM));
   const dayA = prog.days[0];
-  const originalExercise = dayA.exercises.find(e => e.id === 'back-squat');
-  const origId = originalExercise.id;
-  const origName = originalExercise.name;
+  const original = structuredClone(dayA.exercises.find(e => e.id === 'back-squat'));
 
   swapExercise(prog, 'A', 'back-squat', 'front-squat');
   swapExercise(prog, 'A', 'front-squat', 'back-squat');
 
-  const restored = dayA.exercises.find(e => e.id === origId);
-  assert.equal(restored.name, origName, 'name restored after swap-back');
+  const restored = dayA.exercises.find(e => e.id === 'back-squat');
+  assert.deepEqual(restored, original, 'full slot deep-equals original after swap-back');
+});
+
+test('swapExercise: round-trip pallof -> anti-rotation-hold -> pallof restores full slot (no cross-logType leak)', () => {
+  const prog = JSON.parse(JSON.stringify(DEFAULT_PROGRAM));
+  const dayA = prog.days[0];
+  const original = structuredClone(dayA.exercises.find(e => e.id === 'pallof'));
+
+  swapExercise(prog, 'A', 'pallof', 'anti-rotation-hold');
+  swapExercise(prog, 'A', 'anti-rotation-hold', 'pallof');
+
+  const restored = dayA.exercises.find(e => e.id === 'pallof');
+  assert.deepEqual(restored, original, 'full slot deep-equals original — no residual 30/30 rep window');
+});
+
+test('swapExercise: round-trip weighted-plank -> body-saw -> weighted-plank restores full slot', () => {
+  const prog = JSON.parse(JSON.stringify(DEFAULT_PROGRAM));
+  const dayA = prog.days[0];
+  const original = structuredClone(dayA.exercises.find(e => e.id === 'weighted-plank'));
+
+  swapExercise(prog, 'A', 'weighted-plank', 'body-saw');
+  swapExercise(prog, 'A', 'body-saw', 'weighted-plank');
+
+  const restored = dayA.exercises.find(e => e.id === 'weighted-plank');
+  assert.deepEqual(restored, original, 'full slot deep-equals original — no residual 6-8 rep window');
+});
+
+test('swapExercise: mid-group hop anti-rotation-hold -> half-kneeling-chop yields 8/8 weight-reps upper', () => {
+  const prog = JSON.parse(JSON.stringify(DEFAULT_PROGRAM));
+  const dayA = prog.days[0];
+
+  swapExercise(prog, 'A', 'pallof', 'anti-rotation-hold');
+  swapExercise(prog, 'A', 'anti-rotation-hold', 'half-kneeling-chop');
+
+  const swapped = dayA.exercises.find(e => e.id === 'half-kneeling-chop');
+  assert.ok(swapped, 'swapped to half-kneeling-chop');
+  assert.equal(swapped.repLow, 8, 'repLow set from variant scheme, not inherited 30');
+  assert.equal(swapped.repHigh, 8, 'repHigh set from variant scheme, not inherited 30');
+  assert.equal(swapped.logType, 'weight-reps');
+  assert.equal(swapped.increment, 'upper');
 });
 
 test('swapExercise: handles perSide field correctly (set when variant has perSide, delete otherwise)', () => {
@@ -330,7 +367,6 @@ test('swapExercise: repLow/repHigh override applied from variant (pallof → ant
   const dayA = prog.days[0];
   const pallof = dayA.exercises.find(e => e.id === 'pallof');
   assert.ok(pallof, 'pallof found in day A');
-  const origIncrement = pallof.increment; // preserved from slot
 
   swapExercise(prog, 'A', 'pallof', 'anti-rotation-hold');
 
@@ -339,7 +375,10 @@ test('swapExercise: repLow/repHigh override applied from variant (pallof → ant
   assert.equal(swapped.repLow, 30, 'repLow override applied');
   assert.equal(swapped.repHigh, 30, 'repHigh override applied');
   assert.equal(swapped.logType, 'weight-time', 'logType changed as expected');
-  assert.equal(swapped.increment, origIncrement, 'increment preserved from slot');
+  // increment is explicitly nulled by the variant's own override (weight-time has no
+  // increment), not "preserved from slot" — preserving the old weight-reps increment
+  // here is exactly the cross-logType leak this catalog fix eliminates.
+  assert.equal(swapped.increment, null, 'increment explicitly nulled by variant override');
 });
 
 test('swapExercise: perSide DELETE path verified (rdl ↔ single-leg-rdl)', () => {

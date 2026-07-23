@@ -81,7 +81,7 @@ export const ALTERNATE_GROUPS = [
     { id:'landmine-press', name:'Landmine press', logType:'weight-reps' } ],
   [ { id:'pullup', name:'Weighted pull-up', logType:'weight-reps' },
     { id:'lat-pulldown', name:'Heavy lat pulldown', logType:'weight-reps' },
-    { id:'inverted-row', name:'Inverted row (weighted)', logType:'weight-reps' } ],
+    { id:'chin-up', name:'Chin-up (weighted/assisted)', logType:'weight-reps' } ],
   [ { id:'db-bench', name:'DB bench press', logType:'weight-reps' },
     { id:'bb-bench', name:'Barbell bench press', logType:'weight-reps' },
     { id:'machine-chest-press', name:'Machine chest press', logType:'weight-reps' } ],
@@ -163,3 +163,32 @@ Commit: `feat: add A/B/C day switcher on Today` + bullets.
 4. Full-app check (v1 Task 12 style): `npm test` all passing pristine; `node --check app.js sw.js`; fresh + seeded click-through of all four views incl. a swap round-trip and a day switch, screenshots; `git status` clean; report defects, don't silently fix.
 
 Commit: `chore: bump cache to v2 and sync docs for release` + bullets.
+
+---
+
+## Post-review fixes (2026-07-23)
+
+Applied after the v2 final whole-branch review (all four findings confirmed by
+execution; one coherent follow-up commit):
+
+1. **Cross-logType swap round-trips corrupted the slot scheme** — the four mixed-logType
+   alternate groups (pallof, weighted-plank, mb-slam, side-plank — `hanging-leg-raise` is
+   reps-only-uniform and was left untouched) now give every member an explicit full
+   `{repLow, repHigh, increment}` scheme in `ALTERNATE_GROUPS`, so every hop inside these
+   groups is deterministic instead of leaking a prior member's rep window/increment (e.g.
+   `pallof → anti-rotation-hold → pallof` no longer leaves 30/30 reps on a weight-reps
+   exercise). Confirmed `swapExercise`'s override checks already treated `increment: null`
+   as present (`!== undefined`, not truthiness); tightened them to explicit `'x' in variant`
+   checks for clarity. Added round-trip and mid-group-hop tests in `tests/logic.test.mjs`.
+2. **Program-view swap ignored same-day draft sets** — the confirm gate in the `swap-pick`
+   handler (`app.js`) now fires whenever an in-progress draft exists for the same `dayId`
+   and that exercise already has logged sets, regardless of `ui.view` (previously it only
+   fired when `ui.view === 'today'`, so swapping the same day's exercise from the Program
+   editor mid-session silently orphaned logged sets under the old name).
+3. **Dangling Progress selection after swap** — `ui.exerciseId` now follows the exercise id
+   through a successful `swap-pick`, so the Progress view's chip selection never points at
+   an id that no longer exists anywhere in the program.
+4. **Catalog intent fix** — the pull-up group's third alternate is now `chin-up`
+   (`Chin-up (weighted/assisted)`) instead of `inverted-row`, preserving the slot's
+   vertical-pull intent (an inverted row is a horizontal-pull movement and didn't belong
+   in this group).

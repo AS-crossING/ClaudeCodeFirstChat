@@ -432,17 +432,22 @@ document.getElementById('view').addEventListener('click', e => {
       const dayId = el.dataset.day;
       const exerciseId = el.dataset.exercise; // the old id — same as ui.swapFor
       const altId = el.dataset.alt;
-      // Today quick-swap only: permanent swaps from Program never ask (no session draft
-      // context to protect there). The old draft entry is left as-is either way — this
-      // just warns that its logged sets will read oddly against the new exercise name.
-      if (ui.view === 'today') {
-        const entry = draft && draft.entries[exerciseId];
+      // Any in-progress draft for this same dayId protects its logged sets from a silent
+      // swap — whether the swap sheet was opened from Today or from Program while a
+      // session for that day is in progress (there's no other way to reach the Program
+      // editor from a running workout, but this makes the guard depend on draft state,
+      // not on which view happens to be showing). The old draft entry is left as-is
+      // either way — this just warns that its logged sets will read oddly against the
+      // new exercise name.
+      if (draft && draft.dayId === dayId) {
+        const entry = draft.entries[exerciseId];
         if (entry && entry.sets.length > 0 &&
             !confirm('Logged sets for this exercise stay in history under the old exercise — swap anyway?')) {
           break;
         }
       }
       if (!swapExercise(state.program, dayId, exerciseId, altId)) break; // invalid input — no mutation; leave the sheet open
+      if (ui.exerciseId === exerciseId) ui.exerciseId = altId; // keep Progress chip selection pointed at the still-existing exercise
       ui.swapFor = null;
       // Active-exercise draft state is keyed by (exerciseId, index): once ex.id changes
       // this pending would auto-invalidate on next render anyway, but resetting it (and

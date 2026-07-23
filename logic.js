@@ -30,21 +30,26 @@ export const ALTERNATE_GROUPS = [
     { id:'reverse-lunge', name:'Reverse lunge', logType:'weight-reps', perSide:true },
     { id:'step-up', name:'Step-up', logType:'weight-reps', perSide:true },
     { id:'walking-lunge', name:'Walking lunge', logType:'weight-reps', perSide:true } ],
-  [ { id:'pallof', name:'Pallof press', logType:'weight-reps', perSide:true },
-    { id:'half-kneeling-chop', name:'Half-kneeling cable chop', logType:'weight-reps', perSide:true },
-    { id:'anti-rotation-hold', name:'Anti-rotation hold', logType:'weight-time', perSide:true, repLow:30, repHigh:30 } ],
-  [ { id:'weighted-plank', name:'Weighted plank', logType:'weight-time' },
-    { id:'rkc-plank', name:'RKC plank', logType:'weight-time' },
-    { id:'body-saw', name:'Body saw', logType:'reps-only', repLow:6, repHigh:8 } ],
-  [ { id:'mb-slam', name:'Med-ball slams', logType:'reps-only' },
-    { id:'kb-swing', name:'Kettlebell swing (ballistic)', logType:'weight-reps', increment:'lower' },
-    { id:'mb-chest-pass', name:'Med-ball chest pass', logType:'reps-only' } ],
+  // Mixed-logType group: every member carries an explicit full {repLow, repHigh,
+  // increment} scheme (not just the ones whose logType differs from the v1 default) so
+  // every hop inside the group is deterministic — a prior member's override can never
+  // leak into the next one on a round-trip swap (see swapExercise's override checks,
+  // which treat an explicit `increment: null` as present, not absent).
+  [ { id:'pallof', name:'Pallof press', logType:'weight-reps', perSide:true, repLow:8, repHigh:8, increment:'upper' },
+    { id:'half-kneeling-chop', name:'Half-kneeling cable chop', logType:'weight-reps', perSide:true, repLow:8, repHigh:8, increment:'upper' },
+    { id:'anti-rotation-hold', name:'Anti-rotation hold', logType:'weight-time', perSide:true, repLow:30, repHigh:30, increment:null } ],
+  [ { id:'weighted-plank', name:'Weighted plank', logType:'weight-time', repLow:30, repHigh:30, increment:null },
+    { id:'rkc-plank', name:'RKC plank', logType:'weight-time', repLow:30, repHigh:30, increment:null },
+    { id:'body-saw', name:'Body saw', logType:'reps-only', repLow:6, repHigh:8, increment:null } ],
+  [ { id:'mb-slam', name:'Med-ball slams', logType:'reps-only', repLow:5, repHigh:5, increment:null },
+    { id:'kb-swing', name:'Kettlebell swing (ballistic)', logType:'weight-reps', increment:'lower', repLow:5, repHigh:5 },
+    { id:'mb-chest-pass', name:'Med-ball chest pass', logType:'reps-only', repLow:5, repHigh:5, increment:null } ],
   [ { id:'ohp', name:'Overhead press', logType:'weight-reps' },
     { id:'db-shoulder-press', name:'DB shoulder press', logType:'weight-reps' },
     { id:'landmine-press', name:'Landmine press', logType:'weight-reps' } ],
   [ { id:'pullup', name:'Weighted pull-up', logType:'weight-reps' },
     { id:'lat-pulldown', name:'Heavy lat pulldown', logType:'weight-reps' },
-    { id:'inverted-row', name:'Inverted row (weighted)', logType:'weight-reps' } ],
+    { id:'chin-up', name:'Chin-up (weighted/assisted)', logType:'weight-reps' } ],
   [ { id:'db-bench', name:'DB bench press', logType:'weight-reps' },
     { id:'bb-bench', name:'Barbell bench press', logType:'weight-reps' },
     { id:'machine-chest-press', name:'Machine chest press', logType:'weight-reps' } ],
@@ -54,9 +59,9 @@ export const ALTERNATE_GROUPS = [
   [ { id:'hanging-leg-raise', name:'Hanging leg raise', logType:'reps-only' },
     { id:'captains-chair-raise', name:"Captain's chair raise", logType:'reps-only' },
     { id:'toes-to-bar', name:'Toes-to-bar', logType:'reps-only' } ],
-  [ { id:'side-plank', name:'Side plank with reach', logType:'weight-time', perSide:true },
-    { id:'copenhagen-plank', name:'Copenhagen plank', logType:'weight-time', perSide:true },
-    { id:'suitcase-carry', name:'Suitcase carry', logType:'weight-dist', perSide:true, repLow:40, repHigh:40 } ],
+  [ { id:'side-plank', name:'Side plank with reach', logType:'weight-time', perSide:true, repLow:30, repHigh:30, increment:null },
+    { id:'copenhagen-plank', name:'Copenhagen plank', logType:'weight-time', perSide:true, repLow:30, repHigh:30, increment:null },
+    { id:'suitcase-carry', name:'Suitcase carry', logType:'weight-dist', perSide:true, repLow:40, repHigh:40, increment:null } ],
   [ { id:'lateral-hop', name:'Lateral hops', logType:'reps-only', perSide:true },
     { id:'skater-jump', name:'Skater jumps', logType:'reps-only', perSide:true },
     { id:'lateral-bound', name:'Lateral bounds', logType:'reps-only', perSide:true } ],
@@ -263,17 +268,21 @@ export function swapExercise(program, dayId, exerciseId, altId) {
     delete slot.perSide;
   }
 
-  // Apply scheme overrides if present in the variant
-  if (altVariant.sets !== undefined) {
+  // Apply scheme overrides if present in the variant. Presence is checked with `in`
+  // (not `!== undefined` and never truthiness) so an explicit `increment: null` — used
+  // by weight-time/reps-only/weight-dist variants that have no increment — counts as
+  // PRESENT and overwrites the slot, rather than being mistaken for "no override" and
+  // leaving a stale weight-reps increment behind after a cross-logType swap.
+  if ('sets' in altVariant) {
     slot.sets = altVariant.sets;
   }
-  if (altVariant.repLow !== undefined) {
+  if ('repLow' in altVariant) {
     slot.repLow = altVariant.repLow;
   }
-  if (altVariant.repHigh !== undefined) {
+  if ('repHigh' in altVariant) {
     slot.repHigh = altVariant.repHigh;
   }
-  if (altVariant.increment !== undefined) {
+  if ('increment' in altVariant) {
     slot.increment = altVariant.increment;
   }
 
