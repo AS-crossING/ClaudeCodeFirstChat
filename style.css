@@ -85,7 +85,7 @@ main#view{display:flex;flex-direction:column;gap:14px;max-width:520px;margin:0 a
 .row.dim .nm{color:var(--dust);font-weight:500}
 
 /* ---------- progress ---------- */
-.chips{display:flex;gap:8px;overflow:hidden}
+.chips{display:flex;gap:8px;overflow-x:auto}
 .chip{font-size:12.5px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);color:var(--dust);white-space:nowrap}
 .chip.on{background:var(--raised);color:var(--chalk);border-color:rgba(227,166,146,.6)}
 .seg{display:flex;background:var(--wings);border:1px solid var(--line);border-radius:10px;padding:3px;width:max-content}

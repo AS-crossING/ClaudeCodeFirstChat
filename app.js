@@ -1,5 +1,6 @@
 import { createStore } from './store.js';
-import { suggestNext, nextDayId, dayWeek, isTestWeek, exerciseHistory, currentBlockId } from './logic.js';
+import { suggestNext, nextDayId, dayWeek, isTestWeek, exerciseHistory, currentBlockId, blockWeek, epley1RM } from './logic.js';
+import { chartSVG } from './chart.js';
 
 export const todayISO = () => new Date().toISOString().slice(0, 10);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g,
@@ -23,7 +24,6 @@ export const save = () => {
 export { state, ui, store };
 
 const views = {
-  progress: () => `<div class="vhead"><h2>Progress</h2></div><div class="card"><p class="note">Coming in Task 8.</p></div>`,
   program: () => `<div class="vhead"><h2>Program</h2></div><div class="card"><p class="note">Coming in Task 9.</p></div>`,
   settings: () => `<div class="vhead"><h2>Settings</h2></div><div class="card"><p class="note">Coming in Task 10.</p></div>`,
 };
@@ -336,6 +336,14 @@ document.getElementById('view').addEventListener('click', e => {
     case 'finish':
       finishWorkout();
       break;
+    case 'pick-exercise':
+      ui.exerciseId = el.dataset.exercise;
+      render();
+      break;
+    case 'pick-metric':
+      ui.metric = el.dataset.metric;
+      render();
+      break;
   }
 });
 
@@ -355,6 +363,144 @@ document.getElementById('view').addEventListener('input', saveNote);
 document.getElementById('view').addEventListener('change', saveNote); // harmless duplicate — same handler, e.g. for non-typed value changes
 
 /* ================= end Today view ================= */
+
+/* ================= Progress view (Task 8) ================= */
+
+function allExercisesById() {
+  const map = new Map();
+  for (const day of state.program.days) for (const ex of day.exercises) map.set(ex.id, ex);
+  return map;
+}
+
+// Chips = weight-reps exercises with history anywhere (any block), plus back-squat
+// always. Iterating program order (rather than the historyIds first) means an
+// exercise removed from the program later just silently stops being offered —
+// no dangling chip pointing at a definition that no longer exists.
+function chipExercises() {
+  const list = [];
+  const seen = new Set();
+  for (const day of state.program.days) {
+    for (const ex of day.exercises) {
+      if (ex.logType !== 'weight-reps' || seen.has(ex.id)) continue;
+      if (ex.id === 'back-squat' || exerciseHistory(state, ex.id).length > 0) {
+        list.push(ex);
+        seen.add(ex.id);
+      }
+    }
+  }
+  return list;
+}
+
+// Points for one exercise within the CURRENT block only. Week is per-day: 1 +
+// how many earlier same-block sessions of that dayId came before this one —
+// walked directly off state.sessions (append-only chronological), not via
+// exerciseHistory/dayWeek, so a day where the exercise wasn't logged still
+// advances that day's week counter for sessions that come after it.
+function blockPoints(exerciseId, metric) {
+  const blockId = currentBlockId(state);
+  const dayCounts = {};
+  const points = [];
+  for (const s of state.sessions) {
+    if (s.blockId !== blockId) continue;
+    const priorForDay = dayCounts[s.dayId] || 0;
+    dayCounts[s.dayId] = priorForDay + 1;
+    const entry = s.entries.find(e => e.exerciseId === exerciseId && e.sets?.length);
+    if (!entry) continue;
+    let value;
+    if (metric === 'top') {
+      value = Math.max(...entry.sets.map(st => st.weight || 0));
+    } else {
+      const vals = entry.sets.map(st => epley1RM(st.weight, st.reps)).filter(v => v != null);
+      if (!vals.length) continue; // no set in this entry yields a valid e1RM (e.g. reps 0) — no point
+      value = Math.max(...vals);
+    }
+    points.push({ week: priorForDay + 1, value });
+  }
+  return points.sort((a, b) => a.week - b.week);
+}
+
+// First `main`-role entry in the session, as "{weight} × {reps·reps·…}{ F}".
+// exMap lookup is optional-chained: entries can reference exercises later
+// deleted from the program (Task 9 editor) — those are just skipped, never thrown.
+function sessionSummary(session, exMap) {
+  const mainEntry = session.entries.find(e => e.sets?.length && exMap.get(e.exerciseId)?.role === 'main');
+  if (!mainEntry) return '';
+  const reps = mainEntry.sets.map(s => s.reps).join('·');
+  const failure = mainEntry.sets.some(s => s.toFailure) ? ' F' : '';
+  return `${mainEntry.sets[0].weight} × ${reps}${failure}`;
+}
+
+function renderHistoryCard() {
+  const exMap = allExercisesById();
+  const rows = state.sessions.slice().reverse().map(s =>
+    `<div class="hrow"><span class="d">${formatDate(s.date)}</span><span class="day">Day ${esc(s.dayId)}</span><span class="sets">${esc(sessionSummary(s, exMap))}</span></div>`
+  ).join('');
+  return `<div class="card">${rows || '<p class="note">No sessions logged yet.</p>'}</div>`;
+}
+
+// Only when the current block has reached week 8 on any day. Always uses e1RM
+// (independent of the chart's metric toggle) per the brief's literal format.
+function renderBlockResultCard() {
+  const reachedWeek8 = state.program.days.some(d => dayWeek(state, d.id) >= 8);
+  if (!reachedWeek8) return '';
+  const seen = new Set();
+  const rows = [];
+  for (const day of state.program.days) {
+    for (const ex of day.exercises) {
+      if (ex.role !== 'main' || seen.has(ex.id)) continue;
+      seen.add(ex.id);
+      const pts = blockPoints(ex.id, 'e1rm');
+      if (pts.length < 2) continue;
+      const first = pts[0].value;
+      const best = Math.max(...pts.map(p => p.value));
+      rows.push(`<div class="row"><span class="nm">${esc(ex.name)}</span><span class="meta">${first} → ${best} ${esc(state.settings.unit)}</span></div>`);
+    }
+  }
+  if (!rows.length) return '';
+  return `<div class="card"><div class="chart-cap">Block result — first → best est. 1RM</div>${rows.join('')}</div>`;
+}
+
+function renderProgress() {
+  const chips = chipExercises();
+  const exerciseId = ui.exerciseId;
+  const points = blockPoints(exerciseId, ui.metric);
+  const metricLabel = ui.metric === 'top' ? 'top set' : 'est. 1RM';
+  const capLead = ui.metric === 'top' ? 'Top set weight, best set per session' : 'Estimated 1RM (Epley), best set per session';
+
+  let statHtml;
+  if (points.length >= 2) {
+    const delta = round1(points[points.length - 1].value - points[0].value);
+    statHtml = `<div class="statline"><span class="big">${delta >= 0 ? '+' : ''}${delta}<small> ${esc(state.settings.unit)}</small></span><span class="cap">${metricLabel} since week 1</span></div>`;
+  } else {
+    statHtml = `<p class="note">Log two sessions to see your trend</p>`;
+  }
+
+  const chipsHtml = chips.length ? `<div class="chips">${chips.map(ex =>
+    `<span class="chip${ex.id === exerciseId ? ' on' : ''}" data-action="pick-exercise" data-exercise="${ex.id}" style="display:inline-flex;align-items:center;min-height:44px;cursor:pointer">${esc(ex.name)}</span>`
+  ).join('')}</div>` : '';
+
+  const segHtml = `<div class="seg">
+    <span class="${ui.metric === 'e1rm' ? 'on' : ''}" data-action="pick-metric" data-metric="e1rm" style="display:flex;align-items:center;min-height:44px;cursor:pointer">Est. 1RM</span>
+    <span class="${ui.metric === 'top' ? 'on' : ''}" data-action="pick-metric" data-metric="top" style="display:flex;align-items:center;min-height:44px;cursor:pointer">Top set</span>
+  </div>`;
+
+  return `<div class="vhead">
+      <div class="eyebrow">Block ${currentBlockId(state) + 1} · Week ${blockWeek(state)} of 8</div>
+      <h2>Progress</h2>
+    </div>
+    ${chipsHtml}
+    ${segHtml}
+    <div class="card">
+      ${statHtml}
+      ${chartSVG({ points, unit: state.settings.unit })}
+      <div class="chart-cap">${capLead} · <b>week 8 = all-out test</b></div>
+    </div>
+    ${renderHistoryCard()}
+    ${renderBlockResultCard()}`;
+}
+views.progress = renderProgress;
+
+/* ================= end Progress view ================= */
 
 export function render() {
   if (ui.view !== 'today') stopRestTimer(); // UI-only timer must not keep ticking off-screen
