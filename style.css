@@ -68,7 +68,9 @@ main#view{display:flex;flex-direction:column;gap:14px;max-width:520px;margin:0 a
 .step button{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--wings);color:var(--chalk);font-size:18px;font-family:var(--body)}
 .failrow{display:flex;align-items:center;gap:10px;margin-top:10px}
 .failrow .toggle{width:44px;height:26px;border-radius:999px;background:var(--marley);border:1px solid var(--line);position:relative}
-.failrow .toggle i{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--dust)}
+.failrow .toggle i{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--dust);transition:left .15s ease}
+.failrow .toggle.on{background:var(--satin);border-color:var(--satin)}
+.failrow .toggle.on i{left:21px;background:#231613}
 .failrow span{font-size:13px;color:var(--dust)}
 .btn{display:block;width:100%;border:none;border-radius:12px;padding:14px;font-family:var(--num);font-weight:700;letter-spacing:1.5px;text-transform:uppercase;font-size:14px;margin-top:12px;cursor:pointer}
 .btn.primary{background:var(--satin);color:#231613}
