@@ -519,7 +519,7 @@ export function validateState(obj) {
   if (!Array.isArray(obj.blocks) || obj.blocks.length === 0) return fail('missing blocks');
   if (!Array.isArray(obj.sessions)) return fail('missing sessions');
   for (const s of obj.sessions) {
-    if (typeof s.dayId !== 'string' || typeof s.blockId !== 'number' || !Array.isArray(s.entries))
+    if (!s || typeof s !== 'object' || typeof s.dayId !== 'string' || typeof s.blockId !== 'number' || !Array.isArray(s.entries))
       return fail('malformed session');
   }
   return { ok: true };
@@ -542,9 +542,10 @@ export function createStore(storage, key = 'gym-trainer-v1') {
     importJSON(text) {
       let obj;
       try { obj = JSON.parse(text); } catch { throw new Error('That file is not valid JSON.'); }
+      if (obj && typeof obj.schemaVersion === 'number' && obj.schemaVersion > SCHEMA_VERSION)
+        throw new Error('Backup is from a newer app version — update the app first.');
       const v = validateState(obj);
       if (!v.ok) throw new Error(`That doesn't look like a Gym Trainer backup (${v.error}).`);
-      if (obj.schemaVersion > SCHEMA_VERSION) throw new Error('Backup is from a newer app version — update the app first.');
       return obj;
     },
   };

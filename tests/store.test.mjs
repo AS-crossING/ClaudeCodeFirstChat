@@ -43,6 +43,23 @@ test('importJSON: valid replaces, invalid throws and leaves storage alone', () =
   const store = createStore(s);
   const good = store.exportJSON(defaultState('2026-07-27'));
   assert.equal(store.importJSON(good).schemaVersion, SCHEMA_VERSION);
+  const beforeThrow = s.getItem('gym-trainer-v1');
   assert.throws(() => store.importJSON('{"schemaVersion":1}'), /doesn.t look like/i);
+  assert.equal(s.getItem('gym-trainer-v1'), beforeThrow);
   assert.throws(() => store.importJSON('nope'), /not valid json/i);
+  assert.equal(s.getItem('gym-trainer-v1'), beforeThrow);
+});
+test('validateState guards against null session entries', () => {
+  assert.equal(validateState({...defaultState('2026-07-27'), sessions:[null]}).ok, false);
+});
+test('load with null session entries returns defaultState', () => {
+  const s = stub();
+  s.setItem('gym-trainer-v1', JSON.stringify({...defaultState('2026-07-27'), sessions:[null]}));
+  assert.equal(createStore(s).load('2026-07-27').sessions.length, 0);
+});
+test('importJSON with null session entries throws', () => {
+  const s = stub();
+  const store = createStore(s);
+  const bad = JSON.stringify({...defaultState('2026-07-27'), sessions:[null]});
+  assert.throws(() => store.importJSON(bad), /doesn.t look like/i);
 });
