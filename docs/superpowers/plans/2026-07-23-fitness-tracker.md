@@ -731,6 +731,7 @@ Keep all component classes (`.vhead`, `.card`, `.timer`, `.plates`, `.plate`, `.
 <link rel="apple-touch-icon" href="icon-180.png">
 </head>
 <body>
+<div class="card storage-warning" id="storage-warning" hidden><p class="note">Couldn't save — storage is full or blocked. Your session lives in memory only: export a backup from Settings before closing.</p></div>
 <main id="view"></main>
 <nav class="tabs" aria-label="Views">
   <button class="tab on" data-view="today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2m14 0h2M7 12h10M7 8v8M17 8v8M5 10v4M19 10v4"/></svg><span>Today</span></button>
@@ -743,7 +744,7 @@ Keep all component classes (`.vhead`, `.card`, `.timer`, `.plates`, `.plate`, `.
 </html>
 ```
 
-(The `.tab svg` stroke styling from the mockup applies; add `.tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}` if not already copied.)
+(The `.tab svg` stroke styling from the mockup applies; add `.tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}` if not already copied. The `#storage-warning` card lives outside `#view` so `save()` can toggle it without a re-render wiping it; style it with `.storage-warning{position:sticky;top:8px;z-index:10;max-width:520px;margin:0 auto 14px;border-color:var(--oxblood)}` near the `main#view` rule in `style.css`.)
 
 - [ ] **Step 3: Create `app.js` shell**
 
@@ -764,12 +765,10 @@ catch (e) {
 }
 const ui = { view: 'today', exerciseId: 'back-squat', metric: 'e1rm' };
 export const save = () => {
+  let broken = false;
   try { store.save(state); }
-  catch { // storage full/unavailable — app keeps working from memory
-    document.getElementById('storage-warning')?.remove();
-    document.getElementById('view').insertAdjacentHTML('afterbegin',
-      `<div class="card" id="storage-warning"><p class="note">Couldn't save — storage is full or blocked. Your session lives in memory only: export a backup from Settings before closing.</p></div>`);
-  }
+  catch { broken = true; } // storage full/unavailable — app keeps working from memory
+  document.getElementById('storage-warning').hidden = !broken;
 };
 export { state, ui, store };
 
@@ -782,7 +781,11 @@ const views = {
 
 export function render() {
   document.getElementById('view').innerHTML = views[ui.view]();
-  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.view === ui.view));
+  document.querySelectorAll('.tab').forEach(t => {
+    const active = t.dataset.view === ui.view;
+    t.classList.toggle('on', active);
+    t.setAttribute('aria-current', active ? 'page' : 'false');
+  });
 }
 document.querySelector('.tabs').addEventListener('click', e => {
   const tab = e.target.closest('.tab');

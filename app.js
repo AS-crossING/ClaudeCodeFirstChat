@@ -14,12 +14,10 @@ catch (e) {
 }
 const ui = { view: 'today', exerciseId: 'back-squat', metric: 'e1rm' };
 export const save = () => {
+  let broken = false;
   try { store.save(state); }
-  catch { // storage full/unavailable — app keeps working from memory
-    document.getElementById('storage-warning')?.remove();
-    document.getElementById('view').insertAdjacentHTML('afterbegin',
-      `<div class="card" id="storage-warning"><p class="note">Couldn't save — storage is full or blocked. Your session lives in memory only: export a backup from Settings before closing.</p></div>`);
-  }
+  catch { broken = true; } // storage full/unavailable — app keeps working from memory
+  document.getElementById('storage-warning').hidden = !broken;
 };
 export { state, ui, store };
 
@@ -32,7 +30,11 @@ const views = {
 
 export function render() {
   document.getElementById('view').innerHTML = views[ui.view]();
-  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.view === ui.view));
+  document.querySelectorAll('.tab').forEach(t => {
+    const active = t.dataset.view === ui.view;
+    t.classList.toggle('on', active);
+    t.setAttribute('aria-current', active ? 'page' : 'false');
+  });
 }
 document.querySelector('.tabs').addEventListener('click', e => {
   const tab = e.target.closest('.tab');
