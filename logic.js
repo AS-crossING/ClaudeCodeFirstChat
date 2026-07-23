@@ -42,3 +42,32 @@ export const DEFAULT_PROGRAM = {
     ]},
   ],
 };
+
+export function suggestNext(exercise, history, settings) {
+  if (!history || history.length === 0) return null;
+  const last = history[history.length - 1];
+  const lastWeight = Math.max(...last.sets.map(s => s.weight || 0));
+  const lo = exercise.repLow, hi = exercise.repHigh;
+
+  if (exercise.logType !== 'weight-reps') {
+    return { weight: lastWeight, targetLow: lo, targetHigh: hi, reason: 'same as last time' };
+  }
+
+  const inc = exercise.increment === 'lower' ? settings.incrementLower : settings.incrementUpper;
+  const allAtTop = last.sets.length > 0 && last.sets.every(s => s.reps >= hi);
+  if (allAtTop) {
+    return { weight: lastWeight + inc, targetLow: lo, targetHigh: hi,
+             reason: `you hit ${last.sets.map(s => s.reps).join(' · ')} last time, moving up +${inc}` };
+  }
+
+  const prev = history[history.length - 2];
+  const missed = e => e.sets.some(s => s.reps < lo);
+  if (prev && missed(last) && missed(prev)) {
+    const backed = roundToIncrement(lastWeight * 0.95, inc);
+    return { weight: backed, targetLow: lo, targetHigh: hi,
+             reason: `two sessions under ${lo} reps — backing off ~5%` };
+  }
+
+  return { weight: lastWeight, targetLow: lo, targetHigh: hi,
+           reason: `same weight — aim for more reps (last: ${last.sets.map(s => s.reps).join(' · ')})` };
+}
