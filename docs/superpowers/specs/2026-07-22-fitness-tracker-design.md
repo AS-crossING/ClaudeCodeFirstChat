@@ -24,6 +24,7 @@ Single user. Mobile-first: logging happens on a phone, mid-workout, at the gym.
 | Offline | Service worker (cache-first) + web app manifest (installable to home screen) |
 | Charts | Hand-rolled inline SVG |
 | Program basis | Dr. Stacy Sims' principles (sources below); training to failure is appropriate for a premenopausal athlete per Sims |
+| Palette (v2) | Light "morning-studio": mirror `#EFF3F6` (app background), studio `#FFFFFF` (card surface), raised `#E3EAEF` (raised/input surface), ink `#1E2B36` (primary text), slate `#5C6B76` (muted text), brass `#E8B921` / brass-deep `#8A6D14` (interactive accent, rest-timer label, week-8 tick), tide `#2E6DA8` (data series, active tab/chip), stage `#2F7D4F` (achievement marker — the reached-failure badge is stage green, reframed as an achievement rather than an alarm). One deliberate out-of-family exception: the storage-warning card border stays burnt amber `#B3541E`, kept attention-grabbing rather than folded into the palette. |
 
 ## The program
 
@@ -105,6 +106,11 @@ break the block.
 
 ## App design
 
+Visual reference: `docs/mockups/2026-07-23-app-mockup-v2.html` (approved v2
+light "morning-studio" direction — palette and componentry above); the v1
+mockup (`docs/mockups/2026-07-22-app-mockup.html`) remains as structural
+reference for markup/layout only.
+
 ### Views
 
 1. **Today** — the next day in the A→B→C rotation (overridable). Exercise
@@ -122,6 +128,36 @@ break the block.
    time; session history list; week-8 test comparison view.
 4. **Settings** — units (kg default), increments (upper 2.5 kg / lower 5 kg
    default), rest-timer length, block start/reset, export/import backup.
+
+### Exercise swaps
+
+Each program exercise can be permanently swapped for a curated alternate from
+a static catalog (`ALTERNATE_GROUPS` in `logic.js`): 19 groups covering all 19
+default exercises, 63 variants total, grouped by equipment/movement pattern
+(e.g. back squat ↔ front squat ↔ goblet squat ↔ leg press). Swapping is
+reachable from two places with identical underlying semantics: the Program
+editor (⇄ per exercise row) and Today's active exercise card (⇄ in the card
+header). A swap replaces the program slot's exercise id/name/log type but
+keeps the slot's scheme — sets, rep window, increment class — unless the
+target variant carries its own scheme override (used where a variant's log
+type differs enough that the old rep window wouldn't make sense, e.g.
+weight-reps → weight-time). History is kept per exercise id, so switching
+back to a previously-used variant reunites it with its own suggestion history
+and progress chart; nothing is merged or lost across a swap. Swapping from
+Today additionally confirms first if the draft already has logged sets for
+that exercise this session — those logged sets stay in history under the old
+exercise id, unaffected by the swap.
+
+### Day switcher
+
+Today shows an A/B/C pill row (one pill per program day) so the trainee can
+work a different day than the one the rotation would suggest next. Switching
+days when the current draft has no logged sets is instant; if sets are
+already logged, switching confirms first (discarding the in-progress draft,
+never completed history). The A→B→C rotation itself is unchanged — it
+derives strictly from completed sessions, so switching away from a day
+without finishing it doesn't consume that day's turn; rotation continues from
+whatever was last actually completed.
 
 ### Suggestion engine (pure function)
 

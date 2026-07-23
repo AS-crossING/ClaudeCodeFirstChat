@@ -4,10 +4,13 @@ A single-user, mobile-first strength-training tracker. It runs an 8-week
 heavy-strength program based on Dr. Stacy Sims' published training principles
 for female athletes, logs weights/reps per session on your phone at the gym,
 suggests next-session loads from your own history, and shows progress over
-the block. Design and rationale live in
+the block. Exercises can be permanently swapped from a curated catalog, and
+an A/B/C day switcher lets you work a different day than the rotation would
+suggest next. The UI is a light "morning-studio" theme (mirror/studio/ink
+with brass and tide accents). Design and rationale live in
 [`docs/superpowers/specs/2026-07-22-fitness-tracker-design.md`](docs/superpowers/specs/2026-07-22-fitness-tracker-design.md);
 the approved UI reference is
-[`docs/mockups/2026-07-22-app-mockup.html`](docs/mockups/2026-07-22-app-mockup.html).
+[`docs/mockups/2026-07-23-app-mockup-v2.html`](docs/mockups/2026-07-23-app-mockup-v2.html).
 
 ## Local dev
 
@@ -27,7 +30,7 @@ npm test
 ```
 
 Requires **Node ≥ 22**. This runs `node --test tests/**/*.mjs` against the
-three suites under `tests/` (51 tests total, covering `logic.js`, `store.js`,
+three suites under `tests/` (65 tests total, covering `logic.js`, `store.js`,
 `chart.js`) — pass this exact glob, not `tests/` alone: a bare directory
 argument only works on Node's older recursive-discovery behavior and fails on
 current Node (verified failing on Node 24).
@@ -45,7 +48,7 @@ that already installed the app keeps serving the *old* cached files
 indefinitely — your edits never reach it, even after a hard refresh, because
 the old service worker is still in control and never re-fetches assets it
 already has under a cache key it already owns. Bumping `CACHE` (e.g.
-`gym-trainer-v1.0.0` → `v1.0.1`) forces the next visit to install a fresh
+`gym-trainer-v2.0.0` → `v2.0.1`) forces the next visit to install a fresh
 cache and retire the old one.
 
 ## Data & backup
