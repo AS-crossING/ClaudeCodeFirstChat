@@ -251,30 +251,30 @@ export function swapExercise(program, dayId, exerciseId, altId) {
   if (!altVariant) return false;
 
   // Update the exercise in place
-  const ex = day.exercises[exerciseIndex];
-  ex.id = altVariant.id;
-  ex.name = altVariant.name;
-  ex.logType = altVariant.logType;
+  const slot = day.exercises[exerciseIndex];
+  slot.id = altVariant.id;
+  slot.name = altVariant.name;
+  slot.logType = altVariant.logType;
 
   // Handle perSide: set if variant has it, delete otherwise
   if (altVariant.perSide) {
-    ex.perSide = altVariant.perSide;
+    slot.perSide = altVariant.perSide;
   } else {
-    delete ex.perSide;
+    delete slot.perSide;
   }
 
   // Apply scheme overrides if present in the variant
   if (altVariant.sets !== undefined) {
-    ex.sets = altVariant.sets;
+    slot.sets = altVariant.sets;
   }
   if (altVariant.repLow !== undefined) {
-    ex.repLow = altVariant.repLow;
+    slot.repLow = altVariant.repLow;
   }
   if (altVariant.repHigh !== undefined) {
-    ex.repHigh = altVariant.repHigh;
+    slot.repHigh = altVariant.repHigh;
   }
   if (altVariant.increment !== undefined) {
-    ex.increment = altVariant.increment;
+    slot.increment = altVariant.increment;
   }
 
   return true;

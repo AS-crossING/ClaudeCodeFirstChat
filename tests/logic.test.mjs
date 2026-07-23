@@ -324,3 +324,70 @@ test('suggestNext works from empty history for a swapped-in exercise (returns nu
   const suggestion = suggestNext(swappedExercise, [], SETTINGS);
   assert.equal(suggestion, null, 'empty history for swapped exercise returns null (calibration)');
 });
+
+test('swapExercise: repLow/repHigh override applied from variant (pallof → anti-rotation-hold)', () => {
+  const prog = JSON.parse(JSON.stringify(DEFAULT_PROGRAM));
+  const dayA = prog.days[0];
+  const pallof = dayA.exercises.find(e => e.id === 'pallof');
+  assert.ok(pallof, 'pallof found in day A');
+  const origIncrement = pallof.increment; // preserved from slot
+
+  swapExercise(prog, 'A', 'pallof', 'anti-rotation-hold');
+
+  const swapped = dayA.exercises.find(e => e.id === 'anti-rotation-hold');
+  assert.ok(swapped, 'swapped to anti-rotation-hold');
+  assert.equal(swapped.repLow, 30, 'repLow override applied');
+  assert.equal(swapped.repHigh, 30, 'repHigh override applied');
+  assert.equal(swapped.logType, 'weight-time', 'logType changed as expected');
+  assert.equal(swapped.increment, origIncrement, 'increment preserved from slot');
+});
+
+test('swapExercise: perSide DELETE path verified (rdl ↔ single-leg-rdl)', () => {
+  const prog = JSON.parse(JSON.stringify(DEFAULT_PROGRAM));
+  const dayA = prog.days[0];
+
+  // rdl does not have perSide, single-leg-rdl does
+  const rdl = dayA.exercises.find(e => e.id === 'rdl');
+  assert.ok(!('perSide' in rdl), 'rdl starts without perSide');
+
+  // Swap to single-leg-rdl (adds perSide)
+  swapExercise(prog, 'A', 'rdl', 'single-leg-rdl');
+  let swapped = dayA.exercises.find(e => e.id === 'single-leg-rdl');
+  assert.equal(swapped.perSide, true, 'perSide added');
+
+  // Swap back to rdl (should DELETE perSide)
+  swapExercise(prog, 'A', 'single-leg-rdl', 'rdl');
+  swapped = dayA.exercises.find(e => e.id === 'rdl');
+  assert.ok(!('perSide' in swapped), 'perSide fully deleted (not in object)');
+});
+
+test('swapExercise: cross-group swap leaves program untouched (deep snapshot)', () => {
+  const prog = JSON.parse(JSON.stringify(DEFAULT_PROGRAM));
+  const snapshot = structuredClone(prog);
+
+  const result = swapExercise(prog, 'A', 'back-squat', 'deadlift');
+  assert.equal(result, false, 'returns false');
+  assert.deepEqual(prog, snapshot, 'program unchanged after failed cross-group swap');
+});
+
+test('swapExercise: unknown day/exercise/altId leaves program untouched (deep snapshot)', () => {
+  const prog = JSON.parse(JSON.stringify(DEFAULT_PROGRAM));
+
+  // Test unknown dayId
+  let snapshot = structuredClone(prog);
+  let result = swapExercise(prog, 'Z', 'back-squat', 'front-squat');
+  assert.equal(result, false, 'returns false for unknown dayId');
+  assert.deepEqual(prog, snapshot, 'program unchanged after unknown dayId');
+
+  // Test unknown exerciseId
+  snapshot = structuredClone(prog);
+  result = swapExercise(prog, 'A', 'unknown-ex', 'front-squat');
+  assert.equal(result, false, 'returns false for unknown exerciseId');
+  assert.deepEqual(prog, snapshot, 'program unchanged after unknown exerciseId');
+
+  // Test unknown altId
+  snapshot = structuredClone(prog);
+  result = swapExercise(prog, 'A', 'back-squat', 'unknown-alt');
+  assert.equal(result, false, 'returns false for unknown altId');
+  assert.deepEqual(prog, snapshot, 'program unchanged after unknown altId');
+});
