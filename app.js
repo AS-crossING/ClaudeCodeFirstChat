@@ -23,9 +23,7 @@ export const save = () => {
 };
 export { state, ui, store };
 
-const views = {
-  settings: () => `<div class="vhead"><h2>Settings</h2></div><div class="card"><p class="note">Coming in Task 10.</p></div>`,
-};
+const views = {};
 
 /* ================= Today view (Task 7) ================= */
 
@@ -374,6 +372,69 @@ document.getElementById('view').addEventListener('click', e => {
       render();
       break;
     }
+    case 'unit':
+      state.settings.unit = el.dataset.unit; // label only — stored weights are never converted
+      save();
+      render();
+      break;
+    case 'inc-upper-up':
+      state.settings.incrementUpper = round1(state.settings.incrementUpper + 0.5);
+      save();
+      render();
+      break;
+    case 'inc-upper-down':
+      state.settings.incrementUpper = Math.max(0.5, round1(state.settings.incrementUpper - 0.5));
+      save();
+      render();
+      break;
+    case 'inc-lower-up':
+      state.settings.incrementLower = round1(state.settings.incrementLower + 2.5);
+      save();
+      render();
+      break;
+    case 'inc-lower-down':
+      state.settings.incrementLower = Math.max(2.5, round1(state.settings.incrementLower - 2.5));
+      save();
+      render();
+      break;
+    case 'rest-up':
+      state.settings.restTimerSec += 15;
+      save();
+      render();
+      break;
+    case 'rest-down':
+      state.settings.restTimerSec = Math.max(30, state.settings.restTimerSec - 15);
+      save();
+      render();
+      break;
+    case 'export': {
+      const blob = new Blob([store.exportJSON(state)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `gym-trainer-backup-${todayISO()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      break;
+    }
+    case 'import': {
+      // Opens the OS file picker on the hidden input below; the actual read
+      // happens in the 'change' listener in the Settings section (selecting a
+      // file fires 'change', not 'click').
+      const input = document.querySelector('[data-action="import-file"]');
+      if (input) input.click();
+      break;
+    }
+    case 'new-block': {
+      if (!confirm('Start a new block? Training history is kept, but the Program view resets to week 1.')) break;
+      state.blocks.push({ startedAt: todayISO() });
+      state.draft = null;
+      save();
+      render();
+      break;
+    }
   }
 });
 
@@ -666,6 +727,99 @@ document.getElementById('view').addEventListener('change', e => {
 });
 
 /* ================= end Program view ================= */
+
+/* ================= Settings view (Task 10) ================= */
+
+const formatRestSec = sec => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+
+// Transient import-failure message — UI-only, never persisted. Cleared on the
+// next successful import; overwritten on the next failed one. A failed import
+// never touches state or storage (store.importJSON throws before returning),
+// so this note is the only thing that changes on failure.
+let importError = '';
+
+function renderSettings() {
+  const s = state.settings;
+  const startedAt = state.blocks.at(-1).startedAt;
+  const importNote = importError ? `<p class="note" style="margin-top:12px">${esc(importError)}</p>` : '';
+
+  return `<div class="vhead">
+      <div class="eyebrow">Gym trainer</div>
+      <h2>Settings</h2>
+    </div>
+
+    <div class="card">
+      <div class="set-row">
+        <div><div class="sl">Units</div><div class="sd">labels only — stored weights are never converted</div></div>
+        <div class="ctrl"><span class="seg">
+          <span class="${s.unit === 'kg' ? 'on' : ''}" data-action="unit" data-unit="kg" style="display:flex;align-items:center;min-height:44px;cursor:pointer">kg</span>
+          <span class="${s.unit === 'lb' ? 'on' : ''}" data-action="unit" data-unit="lb" style="display:flex;align-items:center;min-height:44px;cursor:pointer">lb</span>
+        </span></div>
+      </div>
+      <div class="set-row">
+        <div><div class="sl">Increment — upper body</div><div class="sd">added when you top the rep window</div></div>
+        <div class="ctrl"><button class="mini" data-action="inc-upper-down" aria-label="decrease upper-body increment">−</button>${s.incrementUpper}<button class="mini" data-action="inc-upper-up" aria-label="increase upper-body increment">+</button></div>
+      </div>
+      <div class="set-row">
+        <div><div class="sl">Increment — lower body</div></div>
+        <div class="ctrl"><button class="mini" data-action="inc-lower-down" aria-label="decrease lower-body increment">−</button>${s.incrementLower}<button class="mini" data-action="inc-lower-up" aria-label="increase lower-body increment">+</button></div>
+      </div>
+      <div class="set-row">
+        <div><div class="sl">Rest timer</div><div class="sd">starts when you log a set</div></div>
+        <div class="ctrl"><button class="mini" data-action="rest-down" aria-label="decrease rest timer">−</button>${formatRestSec(s.restTimerSec)}<button class="mini" data-action="rest-up" aria-label="increase rest timer">+</button></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="set-row">
+        <div><div class="sl">Block</div><div class="sd">started ${esc(formatDate(startedAt))} · week ${blockWeek(state)} of 8</div></div>
+      </div>
+      <button class="btn primary" data-action="export" style="margin-top:4px">Export backup (.json)</button>
+      <button class="btn ghost" data-action="import">Import backup</button>
+      <input type="file" accept="application/json" data-action="import-file" hidden>
+      ${importNote}
+      <p class="note" style="margin-top:12px">Your data lives only in this phone's browser. Export a backup after training —
+        clearing browser data would erase your log.</p>
+    </div>
+
+    <div class="card">
+      <button class="btn danger" data-action="new-block" style="margin-top:0">Start new block (keeps history)</button>
+    </div>`;
+}
+views.settings = renderSettings;
+
+// Import — a dedicated 'change' listener, separate from the click-delegation
+// switch above: selecting a file fires 'change' on the hidden <input>, not
+// 'click' (the 'import' button's click just opens the picker). On success the
+// state returned by store.importJSON wholesale-replaces the in-memory state
+// (per the append-only-sessions invariant, this is how backups are restored);
+// on failure state/storage are provably untouched — importJSON throws before
+// returning anything, so nothing here runs except setting the note.
+document.getElementById('view').addEventListener('change', e => {
+  const el = e.target.closest('[data-action="import-file"]');
+  if (!el) return;
+  const file = el.files && el.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      state = store.importJSON(String(reader.result));
+      importError = '';
+      save();
+      render();
+    } catch (err) {
+      importError = err.message;
+      render();
+    }
+  };
+  reader.onerror = () => {
+    importError = 'Could not read that file.';
+    render();
+  };
+  reader.readAsText(file);
+});
+
+/* ================= end Settings view ================= */
 
 export function render() {
   if (ui.view !== 'today') stopRestTimer(); // UI-only timer must not keep ticking off-screen
