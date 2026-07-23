@@ -13,6 +13,72 @@ export function roundToIncrement(value, inc) {
 const ex = (id, name, role, sets, repLow, repHigh, increment, logType = 'weight-reps', extra = {}) =>
   ({ id, name, role, sets, repLow, repHigh, increment, logType, ...extra });
 
+export const ALTERNATE_GROUPS = [
+  [ { id:'squat-jump', name:'Squat jumps', logType:'reps-only' },
+    { id:'box-jump', name:'Box jumps', logType:'reps-only' },
+    { id:'broad-jump', name:'Broad jumps', logType:'reps-only' },
+    { id:'jump-rope-sprint', name:'Jump rope sprints', logType:'reps-only' } ],
+  [ { id:'back-squat', name:'Back squat', logType:'weight-reps' },
+    { id:'front-squat', name:'Front squat', logType:'weight-reps' },
+    { id:'goblet-squat', name:'Goblet squat', logType:'weight-reps' },
+    { id:'leg-press', name:'Leg press', logType:'weight-reps' } ],
+  [ { id:'rdl', name:'Romanian deadlift', logType:'weight-reps' },
+    { id:'good-morning', name:'Good morning', logType:'weight-reps' },
+    { id:'single-leg-rdl', name:'Single-leg RDL', logType:'weight-reps', perSide:true },
+    { id:'back-extension', name:'Back extension (weighted)', logType:'weight-reps' } ],
+  [ { id:'split-squat', name:'Bulgarian split squat', logType:'weight-reps', perSide:true },
+    { id:'reverse-lunge', name:'Reverse lunge', logType:'weight-reps', perSide:true },
+    { id:'step-up', name:'Step-up', logType:'weight-reps', perSide:true },
+    { id:'walking-lunge', name:'Walking lunge', logType:'weight-reps', perSide:true } ],
+  [ { id:'pallof', name:'Pallof press', logType:'weight-reps', perSide:true },
+    { id:'half-kneeling-chop', name:'Half-kneeling cable chop', logType:'weight-reps', perSide:true },
+    { id:'anti-rotation-hold', name:'Anti-rotation hold', logType:'weight-time', perSide:true, repLow:30, repHigh:30 } ],
+  [ { id:'weighted-plank', name:'Weighted plank', logType:'weight-time' },
+    { id:'rkc-plank', name:'RKC plank', logType:'weight-time' },
+    { id:'body-saw', name:'Body saw', logType:'reps-only', repLow:6, repHigh:8 } ],
+  [ { id:'mb-slam', name:'Med-ball slams', logType:'reps-only' },
+    { id:'kb-swing', name:'Kettlebell swing (ballistic)', logType:'weight-reps', increment:'lower' },
+    { id:'mb-chest-pass', name:'Med-ball chest pass', logType:'reps-only' } ],
+  [ { id:'ohp', name:'Overhead press', logType:'weight-reps' },
+    { id:'db-shoulder-press', name:'DB shoulder press', logType:'weight-reps' },
+    { id:'landmine-press', name:'Landmine press', logType:'weight-reps' } ],
+  [ { id:'pullup', name:'Weighted pull-up', logType:'weight-reps' },
+    { id:'lat-pulldown', name:'Heavy lat pulldown', logType:'weight-reps' },
+    { id:'inverted-row', name:'Inverted row (weighted)', logType:'weight-reps' } ],
+  [ { id:'db-bench', name:'DB bench press', logType:'weight-reps' },
+    { id:'bb-bench', name:'Barbell bench press', logType:'weight-reps' },
+    { id:'machine-chest-press', name:'Machine chest press', logType:'weight-reps' } ],
+  [ { id:'cs-row', name:'Chest-supported row', logType:'weight-reps' },
+    { id:'seated-cable-row', name:'Seated cable row', logType:'weight-reps' },
+    { id:'bent-over-row', name:'Bent-over barbell row', logType:'weight-reps' } ],
+  [ { id:'hanging-leg-raise', name:'Hanging leg raise', logType:'reps-only' },
+    { id:'captains-chair-raise', name:"Captain's chair raise", logType:'reps-only' },
+    { id:'toes-to-bar', name:'Toes-to-bar', logType:'reps-only' } ],
+  [ { id:'side-plank', name:'Side plank with reach', logType:'weight-time', perSide:true },
+    { id:'copenhagen-plank', name:'Copenhagen plank', logType:'weight-time', perSide:true },
+    { id:'suitcase-carry', name:'Suitcase carry', logType:'weight-dist', perSide:true, repLow:40, repHigh:40 } ],
+  [ { id:'lateral-hop', name:'Lateral hops', logType:'reps-only', perSide:true },
+    { id:'skater-jump', name:'Skater jumps', logType:'reps-only', perSide:true },
+    { id:'lateral-bound', name:'Lateral bounds', logType:'reps-only', perSide:true } ],
+  [ { id:'deadlift', name:'Deadlift', logType:'weight-reps' },
+    { id:'trap-bar-deadlift', name:'Trap-bar deadlift', logType:'weight-reps' },
+    { id:'sumo-deadlift', name:'Sumo deadlift', logType:'weight-reps' },
+    { id:'rack-pull', name:'Rack pull', logType:'weight-reps' } ],
+  [ { id:'hip-thrust', name:'Hip thrust', logType:'weight-reps' },
+    { id:'bb-glute-bridge', name:'Barbell glute bridge', logType:'weight-reps' },
+    { id:'cable-pull-through', name:'Cable pull-through', logType:'weight-reps' },
+    { id:'single-leg-hip-thrust', name:'Single-leg hip thrust', logType:'weight-reps', perSide:true } ],
+  [ { id:'db-row', name:'Single-arm DB row', logType:'weight-reps', perSide:true },
+    { id:'seal-row', name:'Seal row', logType:'weight-reps' },
+    { id:'single-arm-cable-row', name:'Single-arm cable row', logType:'weight-reps', perSide:true } ],
+  [ { id:'ab-wheel', name:'Ab-wheel rollout', logType:'reps-only' },
+    { id:'plank-walkout', name:'Plank walkout', logType:'reps-only' },
+    { id:'swiss-ball-rollout', name:'Swiss-ball rollout', logType:'reps-only' } ],
+  [ { id:'farmer-carry', name:'Farmer carry', logType:'weight-dist' },
+    { id:'front-rack-carry', name:'Front-rack carry', logType:'weight-dist' },
+    { id:'overhead-carry', name:'Overhead carry (single-arm)', logType:'weight-dist', perSide:true } ],
+];
+
 export const DEFAULT_PROGRAM = {
   days: [
     { id: 'A', name: 'Lower', sub: 'squat focus', exercises: [
@@ -148,4 +214,68 @@ export function chartPoints(state, exerciseId, metric) {
     points.push({ week: priorForDay + 1, value });
   }
   return points.sort((a, b) => a.week - b.week);
+}
+
+export function alternatesFor(exerciseId) {
+  for (const group of ALTERNATE_GROUPS) {
+    const idx = group.findIndex(v => v.id === exerciseId);
+    if (idx !== -1) {
+      return group.filter((_, i) => i !== idx);
+    }
+  }
+  return [];
+}
+
+export function swapExercise(program, dayId, exerciseId, altId) {
+  // Find the day
+  const day = program.days.find(d => d.id === dayId);
+  if (!day) return false;
+
+  // Find the exercise in that day
+  const exerciseIndex = day.exercises.findIndex(e => e.id === exerciseId);
+  if (exerciseIndex === -1) return false;
+
+  // Find the group containing exerciseId
+  let groupIndex = -1;
+  for (let i = 0; i < ALTERNATE_GROUPS.length; i++) {
+    if (ALTERNATE_GROUPS[i].find(v => v.id === exerciseId)) {
+      groupIndex = i;
+      break;
+    }
+  }
+  if (groupIndex === -1) return false;
+
+  // Find the altId in the same group
+  const group = ALTERNATE_GROUPS[groupIndex];
+  const altVariant = group.find(v => v.id === altId);
+  if (!altVariant) return false;
+
+  // Update the exercise in place
+  const ex = day.exercises[exerciseIndex];
+  ex.id = altVariant.id;
+  ex.name = altVariant.name;
+  ex.logType = altVariant.logType;
+
+  // Handle perSide: set if variant has it, delete otherwise
+  if (altVariant.perSide) {
+    ex.perSide = altVariant.perSide;
+  } else {
+    delete ex.perSide;
+  }
+
+  // Apply scheme overrides if present in the variant
+  if (altVariant.sets !== undefined) {
+    ex.sets = altVariant.sets;
+  }
+  if (altVariant.repLow !== undefined) {
+    ex.repLow = altVariant.repLow;
+  }
+  if (altVariant.repHigh !== undefined) {
+    ex.repHigh = altVariant.repHigh;
+  }
+  if (altVariant.increment !== undefined) {
+    ex.increment = altVariant.increment;
+  }
+
+  return true;
 }

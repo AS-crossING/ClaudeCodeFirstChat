@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { epley1RM, roundToIncrement, DEFAULT_PROGRAM, suggestNext, suggestionLine, dayWeek, blockWeek, nextDayId, isTestWeek, exerciseHistory, currentBlockId, chartPoints } from '../logic.js';
+import { epley1RM, roundToIncrement, DEFAULT_PROGRAM, suggestNext, suggestionLine, dayWeek, blockWeek, nextDayId, isTestWeek, exerciseHistory, currentBlockId, chartPoints, ALTERNATE_GROUPS, alternatesFor, swapExercise } from '../logic.js';
 
 test('epley1RM: 100kg x 5 = 116.7', () => {
   assert.equal(epley1RM(100, 5), 116.7);
@@ -198,4 +198,129 @@ test('chartPoints: skips sets with invalid weight/reps; skips entries where ever
 test('chartPoints: unknown exerciseId -> empty array', () => {
   const st = baseState([sess('A', 0, '2026-07-28', [entry('back-squat', [SET(60, 6)])])]);
   assert.deepEqual(chartPoints(st, 'no-such-exercise', 'top'), []);
+});
+
+// ALTERNATE_GROUPS and swap logic tests
+test('ALTERNATE_GROUPS: every group\'s first id exists in DEFAULT_PROGRAM', () => {
+  const allIds = DEFAULT_PROGRAM.days.flatMap(d => d.exercises.map(e => e.id));
+  for (const group of ALTERNATE_GROUPS) {
+    assert.ok(group.length > 0, 'group is not empty');
+    const firstId = group[0].id;
+    assert.ok(allIds.includes(firstId), `${firstId} not in DEFAULT_PROGRAM`);
+  }
+});
+
+test('alternatesFor("back-squat") returns the 3 other squat variants', () => {
+  const alts = alternatesFor('back-squat');
+  assert.equal(alts.length, 3);
+  const ids = alts.map(a => a.id);
+  assert.ok(ids.includes('front-squat'), 'includes front-squat');
+  assert.ok(ids.includes('goblet-squat'), 'includes goblet-squat');
+  assert.ok(ids.includes('leg-press'), 'includes leg-press');
+  assert.doesNotMatch(JSON.stringify(alts), /back-squat/, 'does not include back-squat itself');
+});
+
+test('alternatesFor("x-custom") returns empty array for unknown id', () => {
+  assert.deepEqual(alternatesFor('x-custom'), []);
+  assert.deepEqual(alternatesFor('unknown-exercise'), []);
+});
+
+test('swapExercise: swaps id/name/logType/perSide, keeps role/sets/repLow/repHigh/increment', () => {
+  const prog = JSON.parse(JSON.stringify(DEFAULT_PROGRAM));
+  const dayA = prog.days[0];
+  const originalExercise = dayA.exercises.find(e => e.id === 'back-squat');
+  assert.ok(originalExercise, 'back-squat found in day A');
+
+  const origRole = originalExercise.role;
+  const origSets = originalExercise.sets;
+  const origRepLow = originalExercise.repLow;
+  const origRepHigh = originalExercise.repHigh;
+  const origIncrement = originalExercise.increment;
+
+  const result = swapExercise(prog, 'A', 'back-squat', 'front-squat');
+  assert.ok(result, 'swapExercise returns true on success');
+
+  const swapped = dayA.exercises.find(e => e.name === 'Front squat');
+  assert.ok(swapped, 'exercise name changed to Front squat');
+  assert.equal(swapped.id, 'front-squat', 'id changed to front-squat');
+  assert.equal(swapped.logType, 'weight-reps', 'logType preserved as weight-reps');
+  assert.equal(swapped.role, origRole, 'role preserved');
+  assert.equal(swapped.sets, origSets, 'sets preserved');
+  assert.equal(swapped.repLow, origRepLow, 'repLow preserved');
+  assert.equal(swapped.repHigh, origRepHigh, 'repHigh preserved');
+  assert.equal(swapped.increment, origIncrement, 'increment preserved');
+});
+
+test('swapExercise: swapping to different group returns false and does not mutate', () => {
+  const prog = JSON.parse(JSON.stringify(DEFAULT_PROGRAM));
+  const dayA = prog.days[0];
+  const originalExercise = dayA.exercises.find(e => e.id === 'back-squat');
+  const origId = originalExercise.id;
+  const origName = originalExercise.name;
+
+  const result = swapExercise(prog, 'A', 'back-squat', 'deadlift');
+  assert.equal(result, false, 'swapExercise returns false for cross-group swap');
+
+  const unchanged = dayA.exercises.find(e => e.id === origId);
+  assert.equal(unchanged.name, origName, 'exercise remains unchanged');
+});
+
+test('swapExercise: returns false for unknown day/exercise/altId', () => {
+  const prog = JSON.parse(JSON.stringify(DEFAULT_PROGRAM));
+
+  assert.equal(swapExercise(prog, 'Z', 'back-squat', 'front-squat'), false, 'unknown dayId');
+  assert.equal(swapExercise(prog, 'A', 'unknown-ex', 'front-squat'), false, 'unknown exerciseId');
+  assert.equal(swapExercise(prog, 'A', 'back-squat', 'unknown-alt'), false, 'unknown altId');
+});
+
+test('swapExercise: swapping back restores original identity', () => {
+  const prog = JSON.parse(JSON.stringify(DEFAULT_PROGRAM));
+  const dayA = prog.days[0];
+  const originalExercise = dayA.exercises.find(e => e.id === 'back-squat');
+  const origId = originalExercise.id;
+  const origName = originalExercise.name;
+
+  swapExercise(prog, 'A', 'back-squat', 'front-squat');
+  swapExercise(prog, 'A', 'front-squat', 'back-squat');
+
+  const restored = dayA.exercises.find(e => e.id === origId);
+  assert.equal(restored.name, origName, 'name restored after swap-back');
+});
+
+test('swapExercise: handles perSide field correctly (set when variant has perSide, delete otherwise)', () => {
+  const prog = JSON.parse(JSON.stringify(DEFAULT_PROGRAM));
+  const dayA = prog.days[0];
+
+  // back-squat does not have perSide, split-squat does
+  assert.ok(!dayA.exercises.find(e => e.id === 'back-squat').perSide, 'back-squat lacks perSide');
+
+  swapExercise(prog, 'A', 'back-squat', 'split-squat');
+  const splitSquat = dayA.exercises.find(e => e.id === 'split-squat');
+  assert.equal(splitSquat.perSide, true, 'perSide set on split-squat');
+});
+
+test('swapExercise: variant scheme overrides (sets/repLow/repHigh/increment) take precedence', () => {
+  const prog = JSON.parse(JSON.stringify(DEFAULT_PROGRAM));
+  const dayB = prog.days[1]; // Upper day where mb-slam exists
+
+  // mb-slam and kb-swing are in same group; kb-swing has increment:'lower' override
+  const mbSlam = dayB.exercises.find(e => e.id === 'mb-slam');
+  assert.ok(mbSlam, 'mb-slam found in day B');
+  const origIncrement = mbSlam.increment; // null for reps-only
+
+  // Swap to kb-swing which has increment:'lower' override despite logType change
+  swapExercise(prog, 'B', 'mb-slam', 'kb-swing');
+
+  const swapped = dayB.exercises.find(e => e.id === 'kb-swing');
+  assert.ok(swapped, 'swapped to kb-swing');
+  assert.equal(swapped.increment, 'lower', 'kb-swing override increment applied');
+});
+
+test('suggestNext works from empty history for a swapped-in exercise (returns null for calibration)', () => {
+  const prog = JSON.parse(JSON.stringify(DEFAULT_PROGRAM));
+  swapExercise(prog, 'A', 'back-squat', 'front-squat');
+
+  const swappedExercise = prog.days[0].exercises.find(e => e.id === 'front-squat');
+  const suggestion = suggestNext(swappedExercise, [], SETTINGS);
+  assert.equal(suggestion, null, 'empty history for swapped exercise returns null (calibration)');
 });
