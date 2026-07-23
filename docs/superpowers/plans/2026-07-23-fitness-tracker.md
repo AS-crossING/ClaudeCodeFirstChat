@@ -57,7 +57,7 @@ import { epley1RM, roundToIncrement, DEFAULT_PROGRAM } from '../logic.js';
 test('epley1RM: 100kg x 5 = 116.7', () => {
   assert.equal(epley1RM(100, 5), 116.7);
 });
-test('epley1RM: 1 rep returns the weight itself', () => {
+test('epley1RM: applies the formula at 1 rep too', () => {
   assert.equal(epley1RM(80, 1), 82.7); // Epley formula is w*(1+r/30) for all r
 });
 test('epley1RM: invalid input returns null', () => {
