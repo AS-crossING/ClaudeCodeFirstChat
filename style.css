@@ -30,6 +30,11 @@ main#view{display:flex;flex-direction:column;gap:14px;max-width:520px;margin:0 a
 .vhead h2{font-family:var(--display);font-weight:500;font-size:30px;letter-spacing:.4px;line-height:1.05;margin-top:3px}
 .vhead h2 .sub{font-style:italic;color:var(--brass-deep)}
 
+/* ---------- day switcher (v2) ---------- */
+.dayswitch{display:flex;gap:8px}
+.daypill{flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;border:1px solid var(--line);background:var(--studio);color:var(--slate);font-size:13px;font-weight:600;font-family:var(--body);cursor:pointer}
+.daypill.on{border-color:var(--tide);color:var(--tide)}
+
 .card{background:var(--studio);border:1px solid var(--line);border-radius:16px;padding:14px}
 
 /* ---------- rest timer ---------- */

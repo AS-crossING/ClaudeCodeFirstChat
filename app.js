@@ -321,10 +321,18 @@ function renderToday() {
     </div>
   </div>`;
 
+  // One pill per program day; active = draft's current day. Switching rebuilds the
+  // draft from scratch (see the 'switch-day' delegation case) — this row is the only
+  // way to move between A/B/C without finishing the in-progress one first.
+  const dayswitchHtml = `<div class="dayswitch">${state.program.days.map(d =>
+    `<button class="daypill${d.id === draft.dayId ? ' on' : ''}" data-action="switch-day" data-day="${esc(d.id)}">${esc(d.id)} · ${esc(d.name)}</button>`
+  ).join('')}</div>`;
+
   const html = `<div class="vhead">
       <div class="eyebrow">Week ${dayWeek(state, draft.dayId)} · ${formatDate(draft.date)}</div>
       <h2>Day ${esc(draft.dayId)} <span class="sub">— ${esc(day.name)}${day.sub ? ', ' + esc(day.sub) : ''}</span></h2>
     </div>
+    ${dayswitchHtml}
     ${renderTimer()}
     ${testWeekBanner}
     ${warmupHtml}
@@ -384,6 +392,26 @@ document.getElementById('view').addEventListener('click', e => {
     case 'finish':
       finishWorkout();
       break;
+    case 'switch-day': {
+      const dayId = el.dataset.day;
+      if (dayId === draft.dayId) break; // already the active day — no-op
+      const hasLoggedSets = Object.values(draft.entries).some(entry => entry.sets.length > 0);
+      // "any logged sets" is checked against real logged sets only — a warmup/cooldown
+      // tick or a note-only entry (sets:[] ) does not gate the switch, matching the
+      // brief's literal wording (and finishWorkout's own "nothing logged" definition).
+      if (hasLoggedSets && !confirm(`Discard the sets logged today for Day ${draft.dayId}?`)) break;
+      state.draft = { dayId, date: todayISO(), entries: {} };
+      // A swap sheet left open for an exercise of the day we're leaving must not survive
+      // into the rebuilt card. warmup/cooldown flags on the old draft are discarded along
+      // with the rest of it — new day, new session; nothing to carry over.
+      ui.swapFor = null;
+      pending = null;
+      restEndsAt = null;
+      stopRestTimer();
+      save();
+      render();
+      break;
+    }
     case 'pick-exercise':
       ui.exerciseId = el.dataset.exercise;
       render();
