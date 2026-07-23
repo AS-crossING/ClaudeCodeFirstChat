@@ -72,3 +72,35 @@ export function suggestNext(exercise, history, settings) {
   return { weight: lastWeight, targetLow: lo, targetHigh: hi,
            reason: `same weight — aim for more reps (last: ${last.sets.map(s => s.reps).join(' · ')})` };
 }
+
+export function currentBlockId(state) {
+  return state.blocks.length - 1;
+}
+
+const blockSessions = state =>
+  state.sessions.filter(s => s.blockId === currentBlockId(state));
+
+export function dayWeek(state, dayId) {
+  return 1 + blockSessions(state).filter(s => s.dayId === dayId).length;
+}
+
+export function blockWeek(state) {
+  return Math.min(8, ...state.program.days.map(d => dayWeek(state, d.id)));
+}
+
+export function nextDayId(state) {
+  const days = state.program.days.map(d => d.id);
+  const sessions = blockSessions(state);
+  if (sessions.length === 0) return days[0];
+  const last = sessions[sessions.length - 1].dayId;
+  return days[(days.indexOf(last) + 1) % days.length];
+}
+
+export function isTestWeek(state, dayId) {
+  return dayWeek(state, dayId) === 8;
+}
+
+export function exerciseHistory(state, exerciseId) {
+  return state.sessions
+    .flatMap(s => s.entries.filter(e => e.exerciseId === exerciseId && e.sets.length > 0));
+}

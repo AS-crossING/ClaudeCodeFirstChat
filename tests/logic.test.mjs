@@ -86,3 +86,52 @@ test('suggestNext: mixed valid and empty entries -> uses last usable', () => {
   const s = suggestNext(SQUAT, hist, SETTINGS);
   assert.equal(s.weight, 65); // skips the empty last entry, uses the first one
 });
+
+import { dayWeek, blockWeek, nextDayId, isTestWeek, exerciseHistory, currentBlockId } from '../logic.js';
+
+const sess = (dayId, blockId, date, entries = []) =>
+  ({ id: `s-${date}-${dayId}`, date, dayId, blockId, entries });
+const baseState = (sessions, blocks = [{ startedAt: '2026-07-27' }]) =>
+  ({ schemaVersion: 1, settings: { unit: 'kg', incrementUpper: 2.5, incrementLower: 5, restTimerSec: 150 },
+     program: DEFAULT_PROGRAM, blocks, sessions, draft: null });
+
+test('nextDayId: empty -> first day; rotates after last session', () => {
+  assert.equal(nextDayId(baseState([])), 'A');
+  assert.equal(nextDayId(baseState([sess('A', 0, '2026-07-28')])), 'B');
+  assert.equal(nextDayId(baseState([sess('A', 0, '2026-07-28'), sess('B', 0, '2026-07-30')])), 'C');
+  assert.equal(nextDayId(baseState([sess('C', 0, '2026-08-01')])), 'A');
+});
+test('dayWeek counts current-block sessions of that day + 1', () => {
+  const st = baseState([sess('A', 0, '2026-07-28'), sess('B', 0, '2026-07-30'), sess('A', 0, '2026-08-04')]);
+  assert.equal(dayWeek(st, 'A'), 3);
+  assert.equal(dayWeek(st, 'B'), 2);
+  assert.equal(dayWeek(st, 'C'), 1);
+});
+test('dayWeek ignores sessions from earlier blocks', () => {
+  const st = baseState([sess('A', 0, '2026-07-28'), sess('A', 1, '2026-10-06')],
+    [{ startedAt: '2026-07-27' }, { startedAt: '2026-10-05' }]);
+  assert.equal(dayWeek(st, 'A'), 2);
+  assert.equal(currentBlockId(st), 1);
+});
+test('blockWeek is min over days, capped at 8', () => {
+  const many = [];
+  for (let w = 0; w < 9; w++) for (const d of ['A', 'B', 'C'])
+    many.push(sess(d, 0, `2026-08-${String(w + 1).padStart(2, '0')}`));
+  assert.equal(blockWeek(baseState(many)), 8);
+  assert.equal(blockWeek(baseState([sess('A', 0, '2026-07-28')])), 1);
+});
+test('isTestWeek: true only at dayWeek 8', () => {
+  const seven = Array.from({ length: 7 }, (_, i) => sess('A', 0, `2026-09-${String(i + 1).padStart(2, '0')}`));
+  assert.equal(isTestWeek(baseState(seven), 'A'), true);
+  assert.equal(isTestWeek(baseState(seven.slice(1)), 'A'), false);
+});
+test('exerciseHistory: cross-block, ordered, skips empty entries', () => {
+  const st = baseState([
+    sess('A', 0, '2026-07-28', [{ exerciseId: 'back-squat', sets: [{ weight: 60, reps: 6, toFailure: false }], note: '' }]),
+    sess('A', 0, '2026-08-04', [{ exerciseId: 'back-squat', sets: [], note: '' }]),
+    sess('A', 1, '2026-10-06', [{ exerciseId: 'back-squat', sets: [{ weight: 65, reps: 5, toFailure: true }], note: '' }]),
+  ], [{ startedAt: '2026-07-27' }, { startedAt: '2026-10-05' }]);
+  const h = exerciseHistory(st, 'back-squat');
+  assert.equal(h.length, 2);
+  assert.equal(h[1].sets[0].weight, 65);
+});
