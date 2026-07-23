@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { epley1RM, roundToIncrement, DEFAULT_PROGRAM, suggestNext } from '../logic.js';
+import { epley1RM, roundToIncrement, DEFAULT_PROGRAM, suggestNext, dayWeek, blockWeek, nextDayId, isTestWeek, exerciseHistory, currentBlockId } from '../logic.js';
 
 test('epley1RM: 100kg x 5 = 116.7', () => {
   assert.equal(epley1RM(100, 5), 116.7);
@@ -86,8 +86,6 @@ test('suggestNext: mixed valid and empty entries -> uses last usable', () => {
   const s = suggestNext(SQUAT, hist, SETTINGS);
   assert.equal(s.weight, 65); // skips the empty last entry, uses the first one
 });
-
-import { dayWeek, blockWeek, nextDayId, isTestWeek, exerciseHistory, currentBlockId } from '../logic.js';
 
 const sess = (dayId, blockId, date, entries = []) =>
   ({ id: `s-${date}-${dayId}`, date, dayId, blockId, entries });

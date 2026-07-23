@@ -88,6 +88,10 @@ export function blockWeek(state) {
   return Math.min(8, ...state.program.days.map(d => dayWeek(state, d.id)));
 }
 
+// INVARIANT: state.sessions is append-only and its array order IS chronological
+// order. Sessions are only ever appended by finishing a workout, or replaced
+// wholesale by backup import. nextDayId and exerciseHistory depend on this;
+// never insert or reorder sessions.
 export function nextDayId(state) {
   const days = state.program.days.map(d => d.id);
   const sessions = blockSessions(state);

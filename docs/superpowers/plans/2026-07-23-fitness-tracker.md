@@ -296,8 +296,9 @@ git commit -m "feat: add double-progression suggestion engine
 //   settings: { unit:'kg', incrementUpper:2.5, incrementLower:5, restTimerSec:150 },
 //   program: DEFAULT_PROGRAM-shaped,
 //   blocks: [{ startedAt: 'YYYY-MM-DD' }],
-//   sessions: [{ id, date:'YYYY-MM-DD', dayId, blockId,
-//                entries: [{ exerciseId, sets:[{weight,reps,toFailure}], note }] }],
+//   sessions: append-only — array order IS chronological order (finish appends; import replaces wholesale)
+//     [{ id, date:'YYYY-MM-DD', dayId, blockId,
+//        entries: [{ exerciseId, sets:[{weight,reps,toFailure}], note }] }],
 //   draft: null | { dayId, date, entries: { [exerciseId]: { sets:[...], note } } }
 // }
 ```
