@@ -19,7 +19,7 @@
 - **Units:** kg is default and the only unit with logic; the `lb` setting is a display label only (weights are stored as entered, never converted).
 - **All user-entered text is HTML-escaped** before insertion via `innerHTML` (use the `esc()` helper defined in Task 6).
 - **Commits:** imperative subject ≤ 72 chars, blank line, why + what bullets. **Never add AI-attribution trailers** (no `Co-Authored-By: Claude`). Commit at the end of every task exactly as the task's commit step says.
-- **Tests:** `npm test` (= `node --test tests/`) must pass at the end of every task.
+- **Tests:** `npm test` (= `node --test tests/**/*.mjs`) must pass at the end of every task.
 - **Pushing to GitHub / enabling Pages is NOT part of any task** — it is a separate user-approved step after Task 12.
 
 ---
@@ -41,7 +41,7 @@
   "name": "gym-trainer",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test tests/" }
+  "scripts": { "test": "node --test tests/**/*.mjs" }
 }
 ```
 
@@ -1105,3 +1105,44 @@ git commit -m "docs: add README with dev, release and deployment guide"
 - [ ] **Step 4: STOP — ask the user for push + Pages approval**
 
 Pushing and enabling GitHub Pages are explicitly user-approved steps. Present: what will be pushed, that the repo becomes public (if it isn't), and the master/main branch question.
+
+---
+
+## Post-review fixes (2026-07-23)
+
+A whole-branch review of `feature/fitness-tracker` after Task 12 found 8 issues
+(all confirmed by execution), fixed in one follow-up commit rather than by
+reopening the tasks above:
+
+1. **Reps-only suggestion line** — the Today expanded card showed "Suggested
+   0 kg — same as last time" for `reps-only` exercises with history. Extracted
+   a pure `suggestionLine(exercise, suggestion)` into `logic.js`; app.js now
+   uses it in both the expanded card and the collapsed row.
+2. **`validateState` too shallow** — malformed backups (null session entries,
+   entries missing `sets`, null set elements, empty `program.days`, a hostile
+   `settings.unit`) imported cleanly and then bricked every later load.
+   Deepened the checks to match what the app actually renders.
+3. **Stored XSS via `unit`** — `chart.js` interpolated `${p.value} ${unit}`
+   into SVG text without escaping. Added a local escape inside `chart.js`
+   itself, since it must not trust its callers.
+4. **Import success left UI transients stale** — the backup-import success
+   path didn't reset `pending`/`restEndsAt`/the rest timer the way the
+   new-block flow does; now it does.
+5. **README inaccuracies** — "Node ≥ 20" corrected to "Node ≥ 22" (required by
+   the `tests/**/*.mjs` glob), and the release-rule file list now names
+   `icon.svg` explicitly alongside the two PNG icons.
+6. **This plan's `node --test tests/` references** — updated above (Global
+   Constraints and Task 1's `package.json` snippet) to the shipped
+   `node --test tests/**/*.mjs` glob form, matching `package.json` and the
+   README.
+7. **Service worker registration had no `.catch`** — added
+   `.catch(() => {})` so a registration failure can't surface as an unhandled
+   rejection.
+8. **Chart week-mapping had no direct test coverage** — extracted the
+   per-block, per-day point-building logic out of `app.js` into a pure,
+   exported `chartPoints(state, exerciseId, metric)` in `logic.js`, with node
+   tests for per-day week counting, current-block filtering, e1RM vs top
+   values, and invalid-set/unknown-exercise edge cases.
+
+See `tests/logic.test.mjs`, `tests/store.test.mjs`, `tests/chart.test.mjs` for
+the new coverage, and the commit that lands this note for the full diff.

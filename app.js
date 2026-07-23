@@ -1,5 +1,5 @@
 import { createStore } from './store.js';
-import { suggestNext, nextDayId, dayWeek, isTestWeek, exerciseHistory, currentBlockId, blockWeek, epley1RM } from './logic.js';
+import { suggestNext, suggestionLine, nextDayId, dayWeek, isTestWeek, exerciseHistory, currentBlockId, blockWeek, chartPoints } from './logic.js';
 import { chartSVG } from './chart.js';
 
 export const todayISO = () => new Date().toISOString().slice(0, 10);
@@ -160,9 +160,12 @@ function renderExpandedCard(ex, draft) {
     }
   }
 
-  const suggestLine = suggestion
-    ? `<div class="suggest">Suggested <b>${suggestion.weight} ${esc(state.settings.unit)}</b> — ${esc(suggestion.reason)}</div>`
-    : `<div class="suggest">Calibration — find a hard-but-clean working weight</div>`;
+  const line = suggestionLine(ex, suggestion);
+  const suggestLine = !line
+    ? `<div class="suggest">Calibration — find a hard-but-clean working weight</div>`
+    : line.kind === 'reps'
+      ? `<div class="suggest">${esc(line.text)}</div>`
+      : `<div class="suggest">Suggested <b>${line.weight} ${esc(state.settings.unit)}</b> — ${esc(line.text)}</div>`;
 
   const weightStep = showWeight
     ? `<div class="step"><button aria-label="less weight" data-action="w-down">−</button><span class="lab">${esc(state.settings.unit)}</span><span class="val">${p.weight}</span><button aria-label="more weight" data-action="w-up">+</button></div>`
@@ -197,8 +200,9 @@ function renderCollapsedRow(ex, draft) {
   if (logged >= ex.sets) {
     return `<div class="row"><span class="tick">✓</span><span class="nm">${esc(ex.name)}</span><span class="meta">${ex.sets}×${range} · done</span></div>`;
   }
-  const suggestion = ex.logType === 'reps-only' ? null : suggestNext(ex, exerciseHistory(state, ex.id), state.settings);
-  const weightPart = suggestion ? ` · ${weightLabel(ex, suggestion.weight)}` : '';
+  const suggestion = suggestNext(ex, exerciseHistory(state, ex.id), state.settings);
+  const line = suggestionLine(ex, suggestion);
+  const weightPart = line && line.kind === 'weight' ? ` · ${weightLabel(ex, line.weight)}` : '';
   return `<div class="row dim"><span class="tick"></span><span class="nm">${esc(ex.name)}</span><span class="meta">${ex.sets}×${range}${weightPart}</span></div>`;
 }
 
@@ -485,34 +489,6 @@ function chipExercises() {
   return list;
 }
 
-// Points for one exercise within the CURRENT block only. Week is per-day: 1 +
-// how many earlier same-block sessions of that dayId came before this one —
-// walked directly off state.sessions (append-only chronological), not via
-// exerciseHistory/dayWeek, so a day where the exercise wasn't logged still
-// advances that day's week counter for sessions that come after it.
-function blockPoints(exerciseId, metric) {
-  const blockId = currentBlockId(state);
-  const dayCounts = {};
-  const points = [];
-  for (const s of state.sessions) {
-    if (s.blockId !== blockId) continue;
-    const priorForDay = dayCounts[s.dayId] || 0;
-    dayCounts[s.dayId] = priorForDay + 1;
-    const entry = s.entries.find(e => e.exerciseId === exerciseId && e.sets?.length);
-    if (!entry) continue;
-    let value;
-    if (metric === 'top') {
-      value = Math.max(...entry.sets.map(st => st.weight || 0));
-    } else {
-      const vals = entry.sets.map(st => epley1RM(st.weight, st.reps)).filter(v => v != null);
-      if (!vals.length) continue; // no set in this entry yields a valid e1RM (e.g. reps 0) — no point
-      value = Math.max(...vals);
-    }
-    points.push({ week: priorForDay + 1, value });
-  }
-  return points.sort((a, b) => a.week - b.week);
-}
-
 // First `main`-role entry in the session, as "{weight} × {reps·reps·…}{ F}".
 // exMap lookup is optional-chained: entries can reference exercises later
 // deleted from the program (Task 9 editor) — those are just skipped, never thrown.
@@ -543,7 +519,7 @@ function renderBlockResultCard() {
     for (const ex of day.exercises) {
       if (ex.role !== 'main' || seen.has(ex.id)) continue;
       seen.add(ex.id);
-      const pts = blockPoints(ex.id, 'e1rm');
+      const pts = chartPoints(state, ex.id, 'e1rm');
       if (pts.length < 2) continue;
       const first = pts[0].value;
       const best = Math.max(...pts.map(p => p.value));
@@ -557,7 +533,7 @@ function renderBlockResultCard() {
 function renderProgress() {
   const chips = chipExercises();
   const exerciseId = ui.exerciseId;
-  const points = blockPoints(exerciseId, ui.metric);
+  const points = chartPoints(state, exerciseId, ui.metric);
   const metricLabel = ui.metric === 'top' ? 'top set' : 'est. 1RM';
   const capLead = ui.metric === 'top' ? 'Top set weight, best set per session' : 'Estimated 1RM (Epley), best set per session';
 
@@ -819,6 +795,9 @@ document.getElementById('view').addEventListener('change', e => {
     state = result;
     importError = '';
     el.value = ''; // allow re-selecting the same filename to fire 'change' again
+    pending = null;
+    restEndsAt = null;
+    stopRestTimer();
     save();
     render();
   };
@@ -847,4 +826,4 @@ document.querySelector('.tabs').addEventListener('click', e => {
 });
 render();
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

@@ -73,6 +73,19 @@ export function suggestNext(exercise, history, settings) {
            reason: `same weight — aim for more reps (last: ${last.sets.map(s => s.reps).join(' · ')})` };
 }
 
+// Display-ready pieces for the "suggested next" line, split out so app.js
+// never has to special-case logType itself. Returns null for calibration
+// (no history yet — caller shows its own calibration copy). reps-only
+// exercises have no meaningful weight (their sets are logged as weight 0),
+// so they get a reps-only message instead of "Suggested 0 kg — ...".
+export function suggestionLine(exercise, suggestion) {
+  if (!suggestion) return null;
+  if (exercise.logType === 'reps-only') {
+    return { kind: 'reps', weight: null, text: `Same as last time — aim for ${exercise.repLow} reps` };
+  }
+  return { kind: 'weight', weight: suggestion.weight, text: suggestion.reason };
+}
+
 export function currentBlockId(state) {
   return state.blocks.length - 1;
 }
@@ -107,4 +120,32 @@ export function isTestWeek(state, dayId) {
 export function exerciseHistory(state, exerciseId) {
   return state.sessions
     .flatMap(s => s.entries.filter(e => e.exerciseId === exerciseId && e.sets.length > 0));
+}
+
+// Points for one exercise within the CURRENT block only. Week is per-day: 1 +
+// how many earlier same-block sessions of that dayId came before this one —
+// walked directly off state.sessions (append-only chronological), not via
+// exerciseHistory/dayWeek, so a day where the exercise wasn't logged still
+// advances that day's week counter for sessions that come after it.
+export function chartPoints(state, exerciseId, metric) {
+  const blockId = currentBlockId(state);
+  const dayCounts = {};
+  const points = [];
+  for (const s of state.sessions) {
+    if (s.blockId !== blockId) continue;
+    const priorForDay = dayCounts[s.dayId] || 0;
+    dayCounts[s.dayId] = priorForDay + 1;
+    const entry = s.entries.find(e => e.exerciseId === exerciseId && e.sets?.length);
+    if (!entry) continue;
+    let value;
+    if (metric === 'top') {
+      value = Math.max(...entry.sets.map(st => st.weight || 0));
+    } else {
+      const vals = entry.sets.map(st => epley1RM(st.weight, st.reps)).filter(v => v != null);
+      if (!vals.length) continue; // no set in this entry yields a valid e1RM (e.g. reps 0) — no point
+      value = Math.max(...vals);
+    }
+    points.push({ week: priorForDay + 1, value });
+  }
+  return points.sort((a, b) => a.week - b.week);
 }

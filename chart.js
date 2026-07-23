@@ -1,7 +1,14 @@
 // Pure SVG string builder — no DOM, testable in node.
 const X0 = 34, X1 = 334, Y0 = 166, Y1 = 12; // plot corners in a 342x200 viewBox
 
+// This module must not trust its caller: `unit` lands directly in the SVG
+// string that app.js assigns via innerHTML, so it gets its own escape here
+// rather than relying on callers to have escaped it first.
+const escUnit = s => String(s ?? '').replace(/[&<>"']/g,
+  c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
 export function chartSVG({ points = [], totalWeeks = 8, unit = 'kg', highlightLast = true } = {}) {
+  unit = escUnit(unit);
   const parts = [];
   const x = w => X0 + (X1 - X0) * (w - 1) / ((totalWeeks - 1) || 1);
 

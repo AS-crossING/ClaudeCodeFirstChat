@@ -18,12 +18,26 @@ export function validateState(obj) {
   if (!obj || typeof obj !== 'object') return fail('not an object');
   if (typeof obj.schemaVersion !== 'number') return fail('missing schemaVersion');
   if (!obj.settings || typeof obj.settings !== 'object') return fail('missing settings');
-  if (!obj.program || !Array.isArray(obj.program.days)) return fail('missing program.days');
+  if (obj.settings.unit !== undefined && obj.settings.unit !== 'kg' && obj.settings.unit !== 'lb')
+    return fail('bad settings.unit');
+  if (!obj.program || !Array.isArray(obj.program.days) || obj.program.days.length === 0)
+    return fail('missing program.days');
+  for (const day of obj.program.days) {
+    if (!day || typeof day !== 'object' || typeof day.id !== 'string' || !Array.isArray(day.exercises))
+      return fail('malformed program day');
+  }
   if (!Array.isArray(obj.blocks) || obj.blocks.length === 0) return fail('missing blocks');
   if (!Array.isArray(obj.sessions)) return fail('missing sessions');
   for (const s of obj.sessions) {
     if (!s || typeof s !== 'object' || typeof s.dayId !== 'string' || typeof s.blockId !== 'number' || !Array.isArray(s.entries))
       return fail('malformed session');
+    for (const e of s.entries) {
+      if (!e || typeof e !== 'object' || typeof e.exerciseId !== 'string' || !Array.isArray(e.sets))
+        return fail('malformed session entry');
+      for (const st of e.sets) {
+        if (!st || typeof st !== 'object') return fail('malformed set');
+      }
+    }
   }
   return { ok: true };
 }

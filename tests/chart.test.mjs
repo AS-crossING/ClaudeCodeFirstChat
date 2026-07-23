@@ -25,6 +25,12 @@ test('chartSVG: y domain padding keeps flat series off the edges', () => {
 test('chartSVG: week 8 label uses rosin', () => {
   assert.match(chartSVG({ points: [{ week: 1, value: 65 }] }), /#D9A441/);
 });
+test('chartSVG: an <img> payload as unit is escaped, not emitted raw', () => {
+  const payload = '<img src=x onerror=alert(1)>';
+  const svg = chartSVG({ points: [{ week: 1, value: 65 }], unit: payload });
+  assert.doesNotMatch(svg, /<img/);
+  assert.match(svg, /&lt;img/);
+});
 test('chartSVG: validated palette colors are exact', () => {
   const svg = chartSVG({ points: [{ week: 1, value: 65 }, { week: 3, value: 68 }] });
   assert.match(svg, /viewBox="0 0 342 200/);

@@ -63,3 +63,33 @@ test('importJSON with null session entries throws', () => {
   const bad = JSON.stringify({...defaultState('2026-07-27'), sessions:[null]});
   assert.throws(() => store.importJSON(bad), /doesn.t look like/i);
 });
+
+test('validateState rejects a null entry inside a session', () => {
+  const st = defaultState('2026-07-27');
+  st.sessions.push({ id: 's1', date: '2026-07-28', dayId: 'A', blockId: 0, entries: [null] });
+  assert.equal(validateState(st).ok, false);
+});
+test('validateState rejects a session entry missing sets', () => {
+  const st = defaultState('2026-07-27');
+  st.sessions.push({ id: 's1', date: '2026-07-28', dayId: 'A', blockId: 0, entries: [{ exerciseId: 'back-squat' }] });
+  assert.equal(validateState(st).ok, false);
+});
+test('validateState rejects a null element inside sets', () => {
+  const st = defaultState('2026-07-27');
+  st.sessions.push({ id: 's1', date: '2026-07-28', dayId: 'A', blockId: 0,
+    entries: [{ exerciseId: 'back-squat', sets: [null] }] });
+  assert.equal(validateState(st).ok, false);
+});
+test('validateState rejects an empty program.days array', () => {
+  const st = defaultState('2026-07-27');
+  st.program.days = [];
+  assert.equal(validateState(st).ok, false);
+});
+test('validateState rejects a hostile settings.unit', () => {
+  const st = defaultState('2026-07-27');
+  st.settings.unit = '<img src=x onerror=alert(1)>';
+  assert.equal(validateState(st).ok, false);
+});
+test('validateState still accepts the untouched default state', () => {
+  assert.equal(validateState(defaultState('2026-07-27')).ok, true);
+});

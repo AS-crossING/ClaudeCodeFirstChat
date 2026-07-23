@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { epley1RM, roundToIncrement, DEFAULT_PROGRAM, suggestNext, dayWeek, blockWeek, nextDayId, isTestWeek, exerciseHistory, currentBlockId } from '../logic.js';
+import { epley1RM, roundToIncrement, DEFAULT_PROGRAM, suggestNext, suggestionLine, dayWeek, blockWeek, nextDayId, isTestWeek, exerciseHistory, currentBlockId, chartPoints } from '../logic.js';
 
 test('epley1RM: 100kg x 5 = 116.7', () => {
   assert.equal(epley1RM(100, 5), 116.7);
@@ -87,6 +87,29 @@ test('suggestNext: mixed valid and empty entries -> uses last usable', () => {
   assert.equal(s.weight, 65); // skips the empty last entry, uses the first one
 });
 
+const REPS_ONLY = { id: 'squat-jump', sets: 3, repLow: 5, repHigh: 5, increment: null, logType: 'reps-only' };
+
+test('suggestionLine: calibration (suggestion null) -> null', () => {
+  assert.equal(suggestionLine(SQUAT, null), null);
+});
+test('suggestionLine: reps-only with history mentions reps, never "0 kg"', () => {
+  const hist = [{ sets: [SET(0, 5), SET(0, 5), SET(0, 5)] }];
+  const suggestion = suggestNext(REPS_ONLY, hist, SETTINGS);
+  const line = suggestionLine(REPS_ONLY, suggestion);
+  assert.equal(line.kind, 'reps');
+  assert.doesNotMatch(line.text, /0 kg/);
+  assert.match(line.text, /reps/i);
+  assert.match(line.text, new RegExp(String(REPS_ONLY.repLow)));
+});
+test('suggestionLine: weight type passes weight + reason through', () => {
+  const hist = [{ sets: [SET(60, 6), SET(60, 6), SET(60, 6), SET(60, 6)] }];
+  const suggestion = suggestNext(SQUAT, hist, SETTINGS);
+  const line = suggestionLine(SQUAT, suggestion);
+  assert.equal(line.kind, 'weight');
+  assert.equal(line.weight, suggestion.weight);
+  assert.equal(line.text, suggestion.reason);
+});
+
 const sess = (dayId, blockId, date, entries = []) =>
   ({ id: `s-${date}-${dayId}`, date, dayId, blockId, entries });
 const baseState = (sessions, blocks = [{ startedAt: '2026-07-27' }]) =>
@@ -132,4 +155,47 @@ test('exerciseHistory: cross-block, ordered, skips empty entries', () => {
   const h = exerciseHistory(st, 'back-squat');
   assert.equal(h.length, 2);
   assert.equal(h[1].sets[0].weight, 65);
+});
+
+const entry = (exerciseId, sets) => ({ exerciseId, sets });
+
+test('chartPoints: per-day week counting — other days\' sessions do not advance this day\'s week', () => {
+  const st = baseState([
+    sess('A', 0, '2026-07-28', [entry('back-squat', [SET(60, 6)])]),
+    sess('B', 0, '2026-07-29', [entry('ohp', [SET(30, 6)])]),
+    sess('A', 0, '2026-08-04', [entry('back-squat', [SET(62.5, 6)])]),
+  ]);
+  const pts = chartPoints(st, 'back-squat', 'top');
+  assert.deepEqual(pts.map(p => p.week), [1, 2]);
+  assert.deepEqual(pts.map(p => p.value), [60, 62.5]);
+});
+test('chartPoints: filters to the current block only', () => {
+  const st = baseState([
+    sess('A', 0, '2026-07-28', [entry('back-squat', [SET(60, 6)])]),
+    sess('A', 1, '2026-10-06', [entry('back-squat', [SET(70, 6)])]),
+  ], [{ startedAt: '2026-07-27' }, { startedAt: '2026-10-05' }]);
+  const pts = chartPoints(st, 'back-squat', 'top');
+  assert.equal(pts.length, 1);
+  assert.equal(pts[0].value, 70);
+  assert.equal(pts[0].week, 1);
+});
+test('chartPoints: "top" uses max weight, "e1rm" uses max epley1RM, per session', () => {
+  const st = baseState([sess('A', 0, '2026-07-28', [entry('back-squat', [SET(100, 3), SET(90, 8)])])]);
+  const top = chartPoints(st, 'back-squat', 'top');
+  const e1rm = chartPoints(st, 'back-squat', 'e1rm');
+  assert.equal(top[0].value, 100);
+  assert.equal(e1rm[0].value, Math.max(epley1RM(100, 3), epley1RM(90, 8)));
+});
+test('chartPoints: skips sets with invalid weight/reps; skips entries where every set is invalid', () => {
+  const st = baseState([
+    sess('A', 0, '2026-07-28', [entry('back-squat', [SET(0, 6), SET(60, 6)])]),
+    sess('A', 0, '2026-08-04', [entry('back-squat', [SET(0, 0)])]),
+  ]);
+  const pts = chartPoints(st, 'back-squat', 'e1rm');
+  assert.equal(pts.length, 1);
+  assert.equal(pts[0].value, epley1RM(60, 6));
+});
+test('chartPoints: unknown exerciseId -> empty array', () => {
+  const st = baseState([sess('A', 0, '2026-07-28', [entry('back-squat', [SET(60, 6)])])]);
+  assert.deepEqual(chartPoints(st, 'no-such-exercise', 'top'), []);
 });

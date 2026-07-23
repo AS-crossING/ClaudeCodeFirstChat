@@ -26,8 +26,8 @@ Unit tests (Node's built-in test runner, no dependencies):
 npm test
 ```
 
-Requires **Node ≥ 20**. This runs `node --test tests/**/*.mjs` against the
-three suites under `tests/` (36 tests total, covering `logic.js`, `store.js`,
+Requires **Node ≥ 22**. This runs `node --test tests/**/*.mjs` against the
+three suites under `tests/` (51 tests total, covering `logic.js`, `store.js`,
 `chart.js`) — pass this exact glob, not `tests/` alone: a bare directory
 argument only works on Node's older recursive-discovery behavior and fails on
 current Node (verified failing on Node 24).
@@ -36,7 +36,8 @@ current Node (verified failing on Node 24).
 
 **Whenever you change any file listed in `sw.js`'s `ASSETS` array (`index.html`,
 `style.css`, `app.js`, `logic.js`, `store.js`, `chart.js`,
-`manifest.webmanifest`, either icon), bump `CACHE` in `sw.js` first.**
+`manifest.webmanifest`, `icon.svg`, `icon-512.png`, `icon-180.png`), bump
+`CACHE` in `sw.js` first.**
 
 The service worker caches those files by name under that version string and
 serves them cache-first, offline-first. If `CACHE` doesn't change, a phone
