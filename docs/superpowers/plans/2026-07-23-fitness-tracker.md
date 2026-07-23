@@ -629,7 +629,7 @@ const X0 = 34, X1 = 334, Y0 = 166, Y1 = 12; // plot corners in a 342x200 viewBox
 
 export function chartSVG({ points = [], totalWeeks = 8, unit = 'kg', highlightLast = true } = {}) {
   const parts = [];
-  const x = w => X0 + (X1 - X0) * (w - 1) / (totalWeeks - 1);
+  const x = w => X0 + (X1 - X0) * (w - 1) / ((totalWeeks - 1) || 1);
 
   let lo = 0, hi = 1, y = () => (Y0 + Y1) / 2;
   if (points.length) {
@@ -642,8 +642,8 @@ export function chartSVG({ points = [], totalWeeks = 8, unit = 'kg', highlightLa
 
   parts.push(`<svg viewBox="0 0 342 200" width="100%" role="img" aria-label="progress chart">`);
   for (const [v, op] of [[lo, .14], [(lo + hi) / 2, .07], [hi, .07]]) {
-    parts.push(`<line x1="${X0 - 4}" y1="${y(v)}" x2="${X1}" y2="${y(v)}" stroke="rgba(237,230,220,${op})"/>`);
-    if (points.length) parts.push(`<text x="${X0 - 8}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="#9A8F82">${Math.round(v)}</text>`);
+    parts.push(`<line x1="${X0 - 4}" y1="${y(v).toFixed(1)}" x2="${X1}" y2="${y(v).toFixed(1)}" stroke="rgba(237,230,220,${op})"/>`);
+    if (points.length) parts.push(`<text x="${X0 - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" font-size="10" fill="#9A8F82">${Math.round(v)}</text>`);
   }
   if (!points.length) {
     parts.push(`<text x="171" y="95" text-anchor="middle" font-size="12" fill="#9A8F82">Log a session to see progress</text>`);

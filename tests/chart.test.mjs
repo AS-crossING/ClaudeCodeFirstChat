@@ -25,3 +25,12 @@ test('chartSVG: y domain padding keeps flat series off the edges', () => {
 test('chartSVG: week 8 label uses rosin', () => {
   assert.match(chartSVG({ points: [{ week: 1, value: 65 }] }), /#D9A441/);
 });
+test('chartSVG: validated palette colors are exact', () => {
+  const svg = chartSVG({ points: [{ week: 1, value: 65 }, { week: 3, value: 68 }] });
+  assert.match(svg, /viewBox="0 0 342 200/);
+  assert.match(svg, /#D26E42/); // ember series
+  assert.match(svg, /#26211D/); // marker ring
+  assert.match(svg, /#D9A441/); // week-8 tick
+  assert.match(svg, /#9A8F82/); // logged-week ink
+  assert.match(svg, /#5C554D/); // future-week ink
+});
