@@ -47,9 +47,11 @@ Single user. Mobile-first: logging happens on a phone, mid-workout, at the gym.
 
 ### Sessions
 
-Every session: dynamic warm-up (~7 min: bodyweight squats, glute bridges,
-inchworms, hip openers, band pull-aparts) → plyo primer → 3–4 heavy lifts →
-core block → cool-down (~5 min walk + light stretch).
+Every session: dynamic warm-up (~7 min, day-biased: general activation plus
+extra prep for the day's dominant pattern — squat/hip work before Day A,
+shoulder/scapula work before Day B, hinge/posterior work before Day C; each
+day's exact movement list lives on the Today warm-up card) → plyo primer →
+3–4 heavy lifts → core block → cool-down (~5 min walk + light stretch).
 
 **Day A — Lower, squat focus**
 

@@ -291,6 +291,15 @@ function finishWorkout() {
   render();
 }
 
+// Day-biased dynamic warm-ups (~7 min each): general activation plus extra
+// prep for the day's dominant pattern. Keyed by day id; custom days fall back.
+const WARMUPS = {
+  A: '20 bodyweight squats · 10 glute bridges · 10 leg swings/side · 10 walking hip openers · 10 inchworms',
+  B: '10 arm circles each way · 15 band pull-aparts · 10 scap push-ups · 10 inchworms · 20 jumping jacks',
+  C: '10 bodyweight good mornings · 15 glute bridges · 10 bird-dogs/side · 10 walking hip openers · 10 inchworms',
+  default: '20 bodyweight squats · 10 glute bridges · 10 inchworms · hip openers · band pull-aparts',
+};
+
 function renderToday() {
   if (!state.draft) {
     state.draft = { dayId: nextDayId(state), date: todayISO(), entries: {} };
@@ -310,7 +319,7 @@ function renderToday() {
     </div>
     <details style="margin-top:6px">
       <summary style="cursor:pointer;color:var(--slate);font-size:12.5px">Movements</summary>
-      <p class="suggest" style="margin-top:6px">20 bodyweight squats · 10 glute bridges · 10 inchworms · hip openers · band pull-aparts</p>
+      <p class="suggest" style="margin-top:6px">${WARMUPS[draft.dayId] || WARMUPS.default}</p>
     </details>
   </div>`;
 

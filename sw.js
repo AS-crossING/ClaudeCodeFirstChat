@@ -1,4 +1,4 @@
-const CACHE = 'gym-trainer-v2.0.0'; // bump on every release of any cached file
+const CACHE = 'gym-trainer-v2.0.1'; // bump on every release of any cached file
 const ASSETS = ['.', 'index.html', 'style.css', 'app.js', 'logic.js', 'store.js', 'chart.js',
                 'manifest.webmanifest', 'icon.svg', 'icon-512.png', 'icon-180.png'];
 
